@@ -99,6 +99,22 @@
 6. [x] Resolve `com.unity.nuget.newtonsoft-json` using Unity Package Manager and record it in generated `packages-lock.json`.
 7. [~] Editor compilation, Play Mode tests, Android ARM64 IL2CPP build, and one-device launch are verified. Two actual Unity clients against the LAN server remain unverified, so P3B-1 acceptance is not complete.
 
+### P3B-2 progress — Unity projection protocol parity (2026-12-02)
+
+- [x] Add Unity DTOs for Queen's persistent reaction targets, round-completion reason, base/adjusted/cumulative scores, authorized revealed hands, and completed-round final-turn queues.
+- [x] Preserve the server's numeric `RoundCompletionReason` values and Newtonsoft DTOs under IL2CPP via `Assets/link.xml`.
+- [x] Add a serialization and deserialization compatibility test for the new fields and numeric enum encoding.
+- [ ] Render Queen reaction targets, reaction throws, ability/final-turn timers, and round/match results in the mobile UI.
+- [ ] Complete Unity-to-server and two-client gameplay validation; this DTO change does not establish transport or device compatibility.
+
+Validation on 2026-12-02:
+
+- Unity 6000.6.10f1 batch Play Mode run — passed, 13/13 tests, including `RoundAndQueenProjectionsSerializeWithServerFieldNamesAndEnumValues`.
+- `dotnet run --project tests/Alzheimer.SmokeTests -c Release` — passed, 1,869 assertions.
+- `dotnet run --project tests/Alzheimer.Server.IntegrationTests -c Release` — passed, 216 assertions.
+- `dotnet build server/Alzheimer.Server -c Release` — passed, 0 warnings and 0 errors.
+- Unity-to-server LAN play, Android build/device testing, and two-Unity-client play were not run. P3B-2 remains in progress.
+
 ## P4 — release readiness
 
 - Authentication / guest identity; reconnect and timeout policy; persistence; abusive-client protections; sound, animation, accessibility, localization; Android release signing and store requirements; Unity build validation.

@@ -6,11 +6,16 @@
     <type fullname="Alzheimer.Client.Networking.CardRankV1" preserve="all" />
     <type fullname="Alzheimer.Client.Networking.CardSuitV1" preserve="all" />
     <type fullname="Alzheimer.Client.Networking.CardKnowledgeV1" preserve="all" />
+    <type fullname="Alzheimer.Client.Networking.RoundCompletionReasonV1" preserve="all" />
     <type fullname="Alzheimer.Client.Networking.LobbyPlayerV1" preserve="all" />
     <type fullname="Alzheimer.Client.Networking.LobbySnapshotV1" preserve="all" />
     <type fullname="Alzheimer.Client.Networking.CardViewV1" preserve="all" />
     <type fullname="Alzheimer.Client.Networking.CardSlotViewV1" preserve="all" />
     <type fullname="Alzheimer.Client.Networking.PublicPlayerViewV1" preserve="all" />
+    <type fullname="Alzheimer.Client.Networking.QueenReactionTargetsViewV1" preserve="all" />
+    <type fullname="Alzheimer.Client.Networking.PlayerRoundScoreViewV1" preserve="all" />
+    <type fullname="Alzheimer.Client.Networking.RoundEndHandViewV1" preserve="all" />
+    <type fullname="Alzheimer.Client.Networking.RoundCompletionViewV1" preserve="all" />
     <type fullname="Alzheimer.Client.Networking.PublicGameViewV1" preserve="all" />
     <type fullname="Alzheimer.Client.Networking.PlayerGameViewV1" preserve="all" />
     <type fullname="Alzheimer.Client.Networking.GamePublicUpdateV1" preserve="all" />

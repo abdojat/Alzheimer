@@ -7,6 +7,7 @@ A starter implementation for the customized Alzheimer multiplayer card game. Inc
 - A no-NuGet-dependency smoke test console app covering utility, rules, regression, privacy, and deterministic full-match scenarios.
 - An ASP.NET Core 10 + SignalR authoritative multiplayer server with per-room game engines, versioned gameplay commands, private/public projections, serialized actions, and server-controlled deadlines.
 - A Unity 6 Android client with P3B-1 SignalR JSON/WebSocket, lobby, and basic gameplay source. Editor compilation, Package Manager resolution, Play Mode tests, and Android IL2CPP are verified; live two-Unity-client gameplay remains unverified.
+- P3B-2 protocol work adds Unity DTO support for Queen reaction targets and authorized round-completion scores/revealed hands; serialization compatibility passed in the 2026-12-02 Unity Play Mode run. Full gameplay UI and live Unity multiplayer remain incomplete and unverified.
 
 ## Requirements
 

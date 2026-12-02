@@ -73,6 +73,12 @@ namespace Alzheimer.Client.Networking
         KnownToOwner = 1
     }
 
+    public enum RoundCompletionReasonV1
+    {
+        FinalTurnsCompleted = 0,
+        DrawPileExhausted = 1
+    }
+
     [Serializable]
     public sealed class LobbyPlayerV1
     {
@@ -118,6 +124,42 @@ namespace Alzheimer.Client.Networking
     }
 
     [Serializable]
+    public sealed class QueenReactionTargetsViewV1
+    {
+        [JsonProperty("queenRank")] public CardRankV1 QueenRank;
+        [JsonProperty("selectedCardRank")] public CardRankV1 SelectedCardRank;
+        [JsonProperty("finalTopCard")] public CardViewV1 FinalTopCard;
+    }
+
+    [Serializable]
+    public sealed class PlayerRoundScoreViewV1
+    {
+        [JsonProperty("playerId")] public string PlayerId;
+        [JsonProperty("baseScore")] public int BaseScore;
+        [JsonProperty("adjustedRoundScore")] public int AdjustedRoundScore;
+        [JsonProperty("cumulativeScore")] public int CumulativeScore;
+    }
+
+    [Serializable]
+    public sealed class RoundEndHandViewV1
+    {
+        [JsonProperty("playerId")] public string PlayerId;
+        [JsonProperty("cards")] public CardViewV1[] Cards;
+    }
+
+    [Serializable]
+    public sealed class RoundCompletionViewV1
+    {
+        [JsonProperty("roundNumber")] public int RoundNumber;
+        [JsonProperty("reason")] public RoundCompletionReasonV1 Reason;
+        [JsonProperty("callerId")] public string CallerId;
+        [JsonProperty("scores")] public PlayerRoundScoreViewV1[] Scores;
+        [JsonProperty("revealedHands")] public RoundEndHandViewV1[] RevealedHands;
+        [JsonProperty("requiredFinalTurnPlayerIds")] public string[] RequiredFinalTurnPlayerIds;
+        [JsonProperty("pendingFinalTurnPlayerIds")] public string[] PendingFinalTurnPlayerIds;
+    }
+
+    [Serializable]
     public sealed class PublicGameViewV1
     {
         [JsonProperty("phase")] public GamePhaseV1 Phase;
@@ -128,6 +170,7 @@ namespace Alzheimer.Client.Networking
         [JsonProperty("drawPileCount")] public int DrawPileCount;
         [JsonProperty("players")] public PublicPlayerViewV1[] Players;
         [JsonProperty("discardPile")] public CardViewV1[] DiscardPile;
+        [JsonProperty("queenReactionTargets")] public QueenReactionTargetsViewV1 QueenReactionTargets;
         [JsonProperty("reactionWindowId")] public long? ReactionWindowId;
         [JsonProperty("reactionDeadlineUtc")] public DateTimeOffset? ReactionDeadlineUtc;
         [JsonProperty("reactionDonePlayerIds")] public string[] ReactionDonePlayerIds;
@@ -135,6 +178,7 @@ namespace Alzheimer.Client.Networking
         [JsonProperty("pendingFinalTurnPlayerIds")] public string[] PendingFinalTurnPlayerIds;
         [JsonProperty("isFinalTurnMode")] public bool IsFinalTurnMode;
         [JsonProperty("roundNumber")] public int RoundNumber;
+        [JsonProperty("lastCompletedRound")] public RoundCompletionViewV1 LastCompletedRound;
         [JsonProperty("matchCompleted")] public bool MatchCompleted;
         [JsonProperty("winnerPlayerIds")] public string[] WinnerPlayerIds;
     }

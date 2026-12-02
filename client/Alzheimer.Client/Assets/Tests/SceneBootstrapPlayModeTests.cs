@@ -117,6 +117,84 @@ namespace Alzheimer.Client.Tests
         }
 
         [Test]
+        public void RoundAndQueenProjectionsSerializeWithServerFieldNamesAndEnumValues()
+        {
+            var view = new PublicGameViewV1
+            {
+                QueenReactionTargets = new QueenReactionTargetsViewV1
+                {
+                    QueenRank = CardRankV1.Queen,
+                    SelectedCardRank = CardRankV1.Seven,
+                    FinalTopCard = new CardViewV1
+                    {
+                        PhysicalCardId = "queen-target",
+                        Rank = CardRankV1.Seven,
+                        Suit = CardSuitV1.Hearts
+                    }
+                },
+                RequiredFinalTurnPlayerIds = new[] { "p1", "p2" },
+                PendingFinalTurnPlayerIds = new[] { "p2" },
+                LastCompletedRound = new RoundCompletionViewV1
+                {
+                    RoundNumber = 3,
+                    Reason = RoundCompletionReasonV1.DrawPileExhausted,
+                    CallerId = "p1",
+                    Scores = new[]
+                    {
+                        new PlayerRoundScoreViewV1
+                        {
+                            PlayerId = "p1",
+                            BaseScore = 12,
+                            AdjustedRoundScore = 12,
+                            CumulativeScore = 42
+                        }
+                    },
+                    RevealedHands = new[]
+                    {
+                        new RoundEndHandViewV1
+                        {
+                            PlayerId = "p1",
+                            Cards = new[]
+                            {
+                                new CardViewV1
+                                {
+                                    PhysicalCardId = "revealed-card",
+                                    Rank = CardRankV1.Seven,
+                                    Suit = CardSuitV1.Hearts
+                                }
+                            }
+                        }
+                    },
+                    RequiredFinalTurnPlayerIds = new[] { "p1", "p2" },
+                    PendingFinalTurnPlayerIds = new[] { "p2" }
+                }
+            };
+
+            var json = JObject.Parse(JsonConvert.SerializeObject(view));
+            Assert.That((int)json["queenReactionTargets"]["queenRank"], Is.EqualTo(12));
+            Assert.That((int)json["queenReactionTargets"]["selectedCardRank"], Is.EqualTo(7));
+            Assert.That(json["queenReactionTargets"]["finalTopCard"]["physicalCardId"].Value<string>(),
+                Is.EqualTo("queen-target"));
+            Assert.That(json["requiredFinalTurnPlayerIds"].ToObject<string[]>(), Is.EqualTo(new[] { "p1", "p2" }));
+
+            var completedRound = json["lastCompletedRound"];
+            Assert.That((int)completedRound["reason"], Is.EqualTo(1));
+            Assert.That(completedRound["roundNumber"].Value<int>(), Is.EqualTo(3));
+            Assert.That(completedRound["scores"][0]["baseScore"].Value<int>(), Is.EqualTo(12));
+            Assert.That(completedRound["scores"][0]["adjustedRoundScore"].Value<int>(), Is.EqualTo(12));
+            Assert.That(completedRound["scores"][0]["cumulativeScore"].Value<int>(), Is.EqualTo(42));
+            Assert.That(completedRound["revealedHands"][0]["cards"][0]["rank"].Value<int>(), Is.EqualTo(7));
+            Assert.That(completedRound["pendingFinalTurnPlayerIds"].ToObject<string[]>(), Is.EqualTo(new[] { "p2" }));
+
+            var roundTrip = json.ToObject<PublicGameViewV1>();
+            Assert.That(roundTrip.LastCompletedRound.Reason, Is.EqualTo(RoundCompletionReasonV1.DrawPileExhausted));
+            Assert.That(roundTrip.LastCompletedRound.Scores[0].AdjustedRoundScore, Is.EqualTo(12));
+            Assert.That(roundTrip.LastCompletedRound.RevealedHands[0].Cards[0].PhysicalCardId,
+                Is.EqualTo("revealed-card"));
+            Assert.That(roundTrip.QueenReactionTargets.FinalTopCard.Rank, Is.EqualTo(CardRankV1.Seven));
+        }
+
+        [Test]
         public void SignalRParserHandlesPartialUtf8AndMultipleFrames()
         {
             var parser = new SignalRFrameParser();
