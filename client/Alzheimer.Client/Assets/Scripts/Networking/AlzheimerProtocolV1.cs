@@ -255,6 +255,14 @@ namespace Alzheimer.Client.Networking
                 Action = action
             };
         }
+
+        public static GameplayCommandV1 CreateReactionThrow(int handIndex, long reactionWindowId)
+        {
+            var command = Create(GameplayActionV1.ThrowReactionCard);
+            command.HandIndex = handIndex;
+            command.ReactionWindowId = reactionWindowId;
+            return command;
+        }
     }
 
     [Serializable]

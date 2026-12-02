@@ -26,6 +26,7 @@ namespace Alzheimer.Client.Networking
         public event Action<LobbySnapshotV1> LobbyChanged;
         public event Action<PublicGameViewV1> PublicStateChanged;
         public event Action<PlayerGameViewV1> PrivateStateChanged;
+        public event Action<Guid> CommandAccepted;
         public event Action<string> CommandRejected;
         public event Action RoomClosed;
 
@@ -427,6 +428,7 @@ namespace Alzheimer.Client.Networking
                         ApplyPublicState(response.StateSequence ?? PublicSequence, response.PublicView);
                     if (response.PrivateView != null)
                         ApplyPrivateState(response.StateSequence ?? PrivateSequence, response.PrivateView);
+                    CommandAccepted?.Invoke(command.CommandId);
                 }, generation);
             }
             catch (Exception exception)

@@ -42,6 +42,12 @@ namespace Alzheimer.Client.UI
                 _image.color = selected ? new Color(1f, 0.78f, 0.28f) : new Color(0.92f, 0.92f, 0.92f);
         }
 
+        public void SetInteractable(bool interactable)
+        {
+            if (_button != null)
+                _button.interactable = interactable;
+        }
+
         public void Reveal(string value)
         {
             IsRevealed = true;

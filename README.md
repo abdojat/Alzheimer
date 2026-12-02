@@ -6,8 +6,8 @@ A starter implementation for the customized Alzheimer multiplayer card game. Inc
 - A pure C# rules library with deterministic P1/P2A/P2B/P2C gameplay, final turns, exhaustion-aware scoring, and match progression.
 - A no-NuGet-dependency smoke test console app covering utility, rules, regression, privacy, and deterministic full-match scenarios.
 - An ASP.NET Core 10 + SignalR authoritative multiplayer server with per-room game engines, versioned gameplay commands, private/public projections, serialized actions, and server-controlled deadlines.
-- A Unity 6 Android client with P3B-1 SignalR JSON/WebSocket, lobby, and basic gameplay source. Editor compilation, Package Manager resolution, Play Mode tests, and Android IL2CPP are verified; live two-Unity-client gameplay remains unverified.
-- P3B-2 protocol work adds Unity DTO support for Queen reaction targets and authorized round-completion scores/revealed hands; serialization compatibility passed in the 2026-12-02 Unity Play Mode run. Full gameplay UI and live Unity multiplayer remain incomplete and unverified.
+- A Unity 6 Android client with P3B-1 SignalR JSON/WebSocket, lobby, and basic gameplay source. Earlier Editor/Play Mode and single-device Android checks are recorded in the roadmap; they do not validate the current P3B-2 UI changes.
+- P3B-2 now has source for reaction throws and Queen matching targets, J/Q/K selection, authoritative ability/reaction countdowns, final-turn queues, and authorized round results. .NET and generated Unity C# builds pass; current Unity Editor/Play Mode, Android, and real two-Unity-client validation remain outstanding.
 
 ## Requirements
 
@@ -96,7 +96,7 @@ After a voluntary or automatic call, `FinalPhase` identifies the next eligible p
 
 The last normal draw resolves before the call/end decision; an uncalled last-card turn still opens its reaction window. A final-card penalty does not close an active reaction window, and each later undrawn penalty adds 10 points. On completion, `RoundScorer` sums hand values and penalties before applying the caller-specific or no-caller depletion doubling. `PublicGameView.LastCompletedRound` contains base/adjusted/cumulative scores, reason, caller, required/pending final-turn IDs, and the end-of-round hand reveal; hand identities remain private before scoring. If no cumulative score reaches 100, a fresh shuffled deck and private-knowledge reset start the next round with the same host/seating. At or above 100, `MatchCompleted` and `WinnerPlayerIds` expose the lowest cumulative-score winner(s).
 
-The core remains the only rules engine; SignalR invokes it through an authoritative per-room server coordinator. The Unity client contains P3B-1 transport, lobby, and basic gameplay code, with verified Unity compilation and Play Mode tests; live Unity-to-server gameplay remains unverified.
+The core remains the only rules engine; SignalR invokes it through an authoritative per-room server coordinator. The client renders only its server-authorized projections. Historical P3B-1 Editor and device checks do not establish P3B-2 Unity compilation, Play Mode, Android, or live multiplayer validation.
 
 ## GitHub Actions CI
 
@@ -160,6 +160,27 @@ It starts an in-process Kestrel server, connects independent .NET SignalR client
 
 > P3B-1 source now includes negotiation and SignalR JSON WebSocket transport, lobby and server-command UI, sequence-checked public/private projections, and timed authorized card reveals. On 2026-11-26 the project compiled in Unity 6000.6.10f1, all 12 Play Mode tests passed, and an ARM64 IL2CPP development APK was built, installed, and launched on one physical phone. Live server connectivity, touch interaction, and two simultaneous Unity clients remain unverified; the server's .NET integration test is not proof of Unity transport compatibility.
 
+## P3B-2 UI status (2026-12-03)
+
+Implemented in source:
+
+- Select and throw a hand card during an open reaction window with a fresh command ID and the current server reaction-window ID. Done is irreversible in the UI, expired windows lock the controls, and the display shows the ordinary rank or both public Queen ranks without validating matches locally.
+- Render Jack/Queen own-card targets and King's own/opponent positions, with authorized temporary private reveals and server-provided deadlines.
+- Show current player counts/scores/penalties, draw and discard tops, final-turn queues, and the server's completed-round caller, revealed hands, base/adjusted/cumulative scores, and match winners. Completed-round results remain visible through the next-round projection.
+- Keep large hands in a horizontal touch-scroll area and lock action controls while a command is pending; only that command's accepted response re-enables them.
+
+Validation performed for this update:
+
+- `dotnet run --project tests/Alzheimer.SmokeTests -c Release` — passed, 1,869 assertions.
+- `dotnet run --project tests/Alzheimer.Server.IntegrationTests -c Release` — passed, 216 assertions.
+- `dotnet build server/Alzheimer.Server -c Release` — passed, 0 warnings and 0 errors.
+- `dotnet build client/Alzheimer.Client/Alzheimer.Client.slnx -c Release` — generated Unity client/test/editor C# assemblies compiled, 0 errors. This is not a Unity Editor build or Play Mode test; the first fresh compile reported existing Unity serialization analyzer warnings in protocol DTOs.
+- The server was started on `http://0.0.0.0:5050`; `GET /health` returned `{"status":"ok","service":"Alzheimer.Server","phase":"authoritative-multiplayer"}`.
+- A Unity batch Play Mode invocation produced neither the requested log nor test-results XML, so it is **not counted as a pass**. The Unity Play Mode suite and its optional live SignalR test remain unverified.
+- No Android build/device run or two-real-Unity-client match was performed. P3B-2 is not complete and is not ready to merge.
+
+For a licensed Unity Editor, the new live transport test can be enabled by setting `ALZHEIMER_TEST_SERVER_URL` to the server URL before running the Play Mode suite. It validates one Unity client's connect/create-room flow only; it is not the two-client round acceptance test.
+
 ## Create the Unity application
 
 The generated Unity project is at `client/Alzheimer.Client`.
@@ -168,7 +189,7 @@ The generated Unity project is at `client/Alzheimer.Client`.
 2. Use Unity **6000.6.10f1**. Let Package Manager restore packages.
 3. Open `Assets/Scenes/MainMenu.unity` and press **Play**.
 4. Use `PLAY` to open the `Assets/Scenes/GameTable.unity` client.
-5. Connect to the server, create or join a room, and use the server-backed table controls. Compilation and one-device launch are verified; live Unity-to-server and two-client gameplay remain unverified.
+5. Connect to the server, create or join a room, and use the server-backed table controls. Historical P3B-1 compilation and one-device launch are recorded above; the current P3B-2 changes still need Unity Editor/Play Mode, Android, and real two-client validation.
 
 The generated UI uses uGUI, a 1080×1920 Scale With Screen Size canvas, safe-area handling, and portrait layout. Gameplay action buttons use a touch-scrollable vertical layout; hand cards remain face down except during short authorized reveals. The starter script remains outside the Unity project for reference; the runtime UI is implemented in `Assets/Scripts/UI/`.
 

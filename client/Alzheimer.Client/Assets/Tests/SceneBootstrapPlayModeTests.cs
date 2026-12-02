@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
@@ -56,7 +57,7 @@ namespace Alzheimer.Client.Tests
             yield return null;
             yield return null;
 
-            var eventSystems = Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Include);
+            var eventSystems = UnityEngine.Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Include);
             Assert.That(eventSystems, Has.Length.EqualTo(1));
 
             var modules = eventSystems[0].GetComponents<InputSystemUIInputModule>();
@@ -192,6 +193,261 @@ namespace Alzheimer.Client.Tests
             Assert.That(roundTrip.LastCompletedRound.RevealedHands[0].Cards[0].PhysicalCardId,
                 Is.EqualTo("revealed-card"));
             Assert.That(roundTrip.QueenReactionTargets.FinalTopCard.Rank, Is.EqualTo(CardRankV1.Seven));
+        }
+
+        [Test]
+        public void ReactionThrowCommandCarriesHandPositionWindowAndFreshCommandId()
+        {
+            var first = GameplayCommandV1.CreateReactionThrow(2, 43);
+            var second = GameplayCommandV1.CreateReactionThrow(2, 43);
+            var json = JObject.Parse(JsonConvert.SerializeObject(first));
+
+            Assert.That(first.Action, Is.EqualTo(GameplayActionV1.ThrowReactionCard));
+            Assert.That(first.HandIndex, Is.EqualTo(2));
+            Assert.That(first.ReactionWindowId, Is.EqualTo(43));
+            Assert.That(first.CommandId, Is.Not.EqualTo(Guid.Empty));
+            Assert.That(second.CommandId, Is.Not.EqualTo(first.CommandId));
+            Assert.That(json["action"].Value<int>(), Is.EqualTo((int)GameplayActionV1.ThrowReactionCard));
+            Assert.That(json["handIndex"].Value<int>(), Is.EqualTo(2));
+            Assert.That(json["reactionWindowId"].Value<long>(), Is.EqualTo(43));
+            Assert.That(json["targetPlayerId"], Is.Null);
+        }
+
+        [Test]
+        public void ReactionUiShowsQueenRanksAndLocksThrowingAfterDoneOrDeadline()
+        {
+            var manager = GetNetworkManager(out var created);
+            var root = new GameObject("ReactionScreen", typeof(RectTransform));
+            try
+            {
+                manager.Disconnect();
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                var publicView = CreatePublicView(GamePhaseV1.AwaitingReactionResolution);
+                publicView.ReactionWindowId = 12;
+                publicView.ReactionDeadlineUtc = DateTimeOffset.UtcNow.AddSeconds(25);
+                publicView.DiscardPile = new[]
+                {
+                    new CardViewV1 { Rank = CardRankV1.Seven, Suit = CardSuitV1.Hearts }
+                };
+                publicView.QueenReactionTargets = new QueenReactionTargetsViewV1
+                {
+                    QueenRank = CardRankV1.Queen,
+                    SelectedCardRank = CardRankV1.Seven,
+                    FinalTopCard = publicView.DiscardPile[0]
+                };
+                var privateView = new PlayerGameViewV1
+                {
+                    Public = publicView,
+                    OwnHand = new[] { new CardSlotViewV1 { HandIndex = 0 } }
+                };
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), publicView);
+                SetPrivateProperty(manager, nameof(NetworkManager.PrivateGame), privateView);
+
+                var screen = root.AddComponent<GameTableScreen>();
+                screen.Initialize(root);
+                InvokePrivate(root.GetComponentInChildren<CardView>(), "OnTapped");
+                InvokePrivate(screen, "RenderActions", privateView);
+                InvokePrivate(screen, "Update");
+
+                Assert.That(FindActionLabel(root.transform, "THROW SELECTED CARD"), Is.Not.Null);
+                Assert.That(FindActionLabel(root.transform, "REACTION DONE"), Is.Not.Null);
+                Assert.That(GetPrivateField<Text>(screen, "_timer").text, Does.Contain("Q or 7"));
+
+                publicView.ReactionDonePlayerIds = new[] { "host" };
+                InvokePrivate(screen, "RenderActions", privateView);
+                Assert.That(FindActionLabel(root.transform, "THROW SELECTED CARD"), Is.Null);
+                Assert.That(FindActionLabel(root.transform, "DONE - THROWING LOCKED"), Is.Not.Null);
+
+                publicView.ReactionDonePlayerIds = System.Array.Empty<string>();
+                publicView.ReactionDeadlineUtc = DateTimeOffset.UtcNow.AddSeconds(-1);
+                InvokePrivate(screen, "Update");
+                var closedButton = FindActionLabel(root.transform, "REACTION WINDOW CLOSED");
+                Assert.That(closedButton, Is.Not.Null);
+                Assert.That(closedButton.GetComponentInParent<Button>().interactable, Is.False);
+                Assert.That(root.GetComponentInChildren<CardView>().GetComponent<Button>().interactable, Is.False);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                ResetNetworkManager(manager);
+                if (created)
+                    UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
+        [Test]
+        public void AbilityUiOffersJackQueenAndKingTargetsAndClosesAtDeadline()
+        {
+            var manager = GetNetworkManager(out var created);
+            var root = new GameObject("AbilityScreen", typeof(RectTransform));
+            try
+            {
+                manager.Disconnect();
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                var publicView = CreatePublicView(GamePhaseV1.AwaitingAbilityResolution);
+                var privateView = new PlayerGameViewV1
+                {
+                    Public = publicView,
+                    OwnHand = new[]
+                    {
+                        new CardSlotViewV1 { HandIndex = 0 },
+                        new CardSlotViewV1 { HandIndex = 1 }
+                    },
+                    PendingDrawnCard = new CardViewV1 { PhysicalCardId = "drawn" },
+                    AbilityDeadlineUtc = DateTimeOffset.UtcNow.AddSeconds(25)
+                };
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), publicView);
+                SetPrivateProperty(manager, nameof(NetworkManager.PrivateGame), privateView);
+
+                var screen = root.AddComponent<GameTableScreen>();
+                screen.Initialize(root);
+                SetPrivateField(screen, "_viewedDrawnCardId", "drawn");
+                InvokePrivate(root.GetComponentInChildren<CardView>(), "OnTapped");
+
+                privateView.PendingDrawnCard.Rank = CardRankV1.Jack;
+                InvokePrivate(screen, "RenderActions", privateView);
+                Assert.That(FindActionLabel(root.transform, "RESOLVE JACK ON SELECTED"), Is.Not.Null);
+
+                privateView.PendingDrawnCard.Rank = CardRankV1.Queen;
+                InvokePrivate(screen, "RenderActions", privateView);
+                Assert.That(FindActionLabel(root.transform, "RESOLVE QUEEN ON SELECTED"), Is.Not.Null);
+
+                privateView.PendingDrawnCard.Rank = CardRankV1.King;
+                InvokePrivate(screen, "RenderActions", privateView);
+                Assert.That(FindActionLabel(root.transform, "SWAP YOUR CARD 1 WITH Guest CARD 2"), Is.Not.Null);
+                Assert.That(FindActionLabel(root.transform, "SWAP YOUR CARD 1 WITH Guest CARD 1"), Is.Not.Null);
+
+                privateView.AbilityDeadlineUtc = DateTimeOffset.UtcNow.AddSeconds(-1);
+                InvokePrivate(screen, "RenderActions", privateView);
+                var closedButton = FindActionLabel(root.transform, "ABILITY WINDOW CLOSED");
+                Assert.That(closedButton, Is.Not.Null);
+                Assert.That(closedButton.GetComponentInParent<Button>().interactable, Is.False);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                ResetNetworkManager(manager);
+                if (created)
+                    UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
+        [Test]
+        public void CompletedRoundPresentationSurvivesNewRoundAndShowsTiedWinners()
+        {
+            var manager = GetNetworkManager(out var created);
+            var root = new GameObject("ResultsScreen", typeof(RectTransform));
+            try
+            {
+                manager.Disconnect();
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                var publicView = CreatePublicView(GamePhaseV1.WaitingForInitialPeeks);
+                publicView.RoundNumber = 2;
+                publicView.LastCompletedRound = new RoundCompletionViewV1
+                {
+                    RoundNumber = 1,
+                    Reason = RoundCompletionReasonV1.FinalTurnsCompleted,
+                    CallerId = "guest",
+                    Scores = new[]
+                    {
+                        new PlayerRoundScoreViewV1
+                        {
+                            PlayerId = "host",
+                            BaseScore = 4,
+                            AdjustedRoundScore = 8,
+                            CumulativeScore = 8
+                        },
+                        new PlayerRoundScoreViewV1
+                        {
+                            PlayerId = "guest",
+                            BaseScore = 3,
+                            AdjustedRoundScore = 3,
+                            CumulativeScore = 3
+                        }
+                    },
+                    RevealedHands = new[]
+                    {
+                        new RoundEndHandViewV1
+                        {
+                            PlayerId = "host",
+                            Cards = new[]
+                            {
+                                new CardViewV1 { Rank = CardRankV1.Four, Suit = CardSuitV1.Hearts }
+                            }
+                        }
+                    },
+                    RequiredFinalTurnPlayerIds = new[] { "host", "guest" },
+                    PendingFinalTurnPlayerIds = new[] { "guest" }
+                };
+                publicView.MatchCompleted = true;
+                publicView.WinnerPlayerIds = new[] { "host", "guest" };
+                var privateView = new PlayerGameViewV1 { Public = publicView, OwnHand = System.Array.Empty<CardSlotViewV1>() };
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), publicView);
+                SetPrivateProperty(manager, nameof(NetworkManager.PrivateGame), privateView);
+
+                var screen = root.AddComponent<GameTableScreen>();
+                screen.Initialize(root);
+                InvokePrivate(screen, "HandlePrivateState", privateView);
+
+                var details = FindActionLabel(root.transform, "ROUND 1 COMPLETE");
+                Assert.That(details, Is.Not.Null);
+                var resultsText = details.GetComponent<Text>().text;
+                Assert.That(resultsText, Does.Contain("Caller: Guest"));
+                Assert.That(resultsText, Does.Contain("base: 4 | round: 8 | total: 8"));
+                Assert.That(resultsText, Does.Contain("4 H"));
+                Assert.That(resultsText, Does.Contain("Final-turn order: Guest"));
+                Assert.That(resultsText, Does.Contain("Match winners: Host -> Guest"));
+
+                publicView.Phase = GamePhaseV1.FinalPhase;
+                publicView.IsFinalTurnMode = true;
+                publicView.CallerId = "guest";
+                publicView.PendingFinalTurnPlayerIds = new[] { "guest" };
+                InvokePrivate(screen, "HandlePublicState", publicView);
+                Assert.That(GetPrivateField<Text>(screen, "_playersText").text, Does.Contain("Final-turn queue: Guest"));
+
+                publicView.Phase = GamePhaseV1.WaitingForInitialPeeks;
+                publicView.IsFinalTurnMode = false;
+                InvokePrivate(screen, "HandlePublicState", publicView);
+                Assert.That(GetPrivateField<Text>(screen, "_turn").text, Does.Contain("Round 2"));
+                Assert.That(FindActionLabel(root.transform, "ROUND 1 COMPLETE"), Is.Not.Null);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                ResetNetworkManager(manager);
+                if (created)
+                    UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
+        [Test]
+        public void TenCardHandUsesScrollableFaceDownCardViews()
+        {
+            var root = new GameObject("TenCardHand", typeof(RectTransform));
+            var screen = root.AddComponent<GameTableScreen>();
+            try
+            {
+                screen.Initialize(root);
+                var view = new PlayerGameViewV1
+                {
+                    Public = CreatePublicView(GamePhaseV1.AwaitingDraw),
+                    OwnHand = new CardSlotViewV1[10]
+                };
+                for (var index = 0; index < view.OwnHand.Length; index++)
+                    view.OwnHand[index] = new CardSlotViewV1 { HandIndex = index };
+                InvokePrivate(screen, "RenderHand", view);
+
+                var scroll = root.GetComponentInChildren<ScrollRect>();
+                Assert.That(scroll, Is.Not.Null);
+                Assert.That(scroll.horizontal, Is.True);
+                Assert.That(scroll.content.childCount, Is.EqualTo(10));
+                foreach (var card in scroll.content.GetComponentsInChildren<CardView>())
+                    Assert.That(card.IsRevealed, Is.False);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
         }
 
         [Test]
@@ -393,6 +649,88 @@ namespace Alzheimer.Client.Tests
             }
         }
 
+        [Test]
+        public void TableRosterDisplaysTenPlayersAndServerPenaltyPoints()
+        {
+            var manager = GetNetworkManager(out var created);
+            var root = new GameObject("TenPlayerTable", typeof(RectTransform));
+            try
+            {
+                manager.Disconnect();
+                var publicView = CreatePublicView(GamePhaseV1.AwaitingDraw);
+                publicView.Players = new PublicPlayerViewV1[10];
+                for (var index = 0; index < publicView.Players.Length; index++)
+                {
+                    publicView.Players[index] = new PublicPlayerViewV1
+                    {
+                        PlayerId = "p" + (index + 1),
+                        DisplayName = "Player " + (index + 1),
+                        HandCount = index == 9 ? 7 : 4,
+                        CumulativeScore = index,
+                        RoundPenaltyPoints = index == 9 ? 10 : 0
+                    };
+                }
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), publicView);
+
+                var screen = root.AddComponent<GameTableScreen>();
+                screen.Initialize(root);
+
+                var roster = GetPrivateField<Text>(screen, "_playersText").text;
+                Assert.That(roster, Does.Contain("Player 10"));
+                Assert.That(roster, Does.Contain("7 cards"));
+                Assert.That(roster, Does.Contain("penalty 10"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                ResetNetworkManager(manager);
+                if (created)
+                    UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
+        [Test]
+        public void PendingActionStaysLockedUntilItsOwnCommandIsAcknowledged()
+        {
+            var manager = GetNetworkManager(out var created);
+            var root = new GameObject("PendingActionScreen", typeof(RectTransform));
+            try
+            {
+                manager.Disconnect();
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                var privateView = new PlayerGameViewV1
+                {
+                    Public = CreatePublicView(GamePhaseV1.AwaitingDraw),
+                    OwnHand = System.Array.Empty<CardSlotViewV1>()
+                };
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), privateView.Public);
+                SetPrivateProperty(manager, nameof(NetworkManager.PrivateGame), privateView);
+
+                var screen = root.AddComponent<GameTableScreen>();
+                screen.Initialize(root);
+                var commandId = Guid.NewGuid();
+                SetPrivateField(screen, "_submissionPending", true);
+                SetPrivateField(screen, "_pendingCommandId", (Guid?)commandId);
+                InvokePrivate(screen, "HandlePrivateState", privateView);
+
+                var drawButton = FindActionLabel(root.transform, "DRAW CARD").GetComponentInParent<Button>();
+                Assert.That(drawButton.interactable, Is.False);
+
+                InvokePrivate(screen, "HandleCommandAccepted", Guid.NewGuid());
+                Assert.That(FindActionLabel(root.transform, "DRAW CARD").GetComponentInParent<Button>().interactable, Is.False);
+
+                InvokePrivate(screen, "HandleCommandAccepted", commandId);
+                Assert.That(FindActionLabel(root.transform, "DRAW CARD").GetComponentInParent<Button>().interactable, Is.True);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                ResetNetworkManager(manager);
+                if (created)
+                    UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
         [UnityTest]
         public IEnumerator ActionButtonsUseASeparateVerticalLayout()
         {
@@ -423,6 +761,55 @@ namespace Alzheimer.Client.Tests
             UnityEngine.Object.DestroyImmediate(canvasObject);
         }
 
+        [UnityTest]
+        public IEnumerator UnitySignalRClientConnectsAndCreatesRoomAgainstConfiguredServer()
+        {
+            var serverUrl = Environment.GetEnvironmentVariable("ALZHEIMER_TEST_SERVER_URL");
+            if (string.IsNullOrWhiteSpace(serverUrl))
+                Assert.Ignore("Set ALZHEIMER_TEST_SERVER_URL to run the live Unity-to-server check.");
+
+            var manager = GetNetworkManager(out var created);
+            LobbySnapshotV1 lobby = null;
+            manager.Disconnect();
+            manager.StatusChanged += OnStatus;
+            manager.LobbyChanged += OnLobby;
+            try
+            {
+                manager.Connect(serverUrl);
+                var connectionDeadline = Time.realtimeSinceStartup + 20f;
+                while (!manager.IsConnected && Time.realtimeSinceStartup < connectionDeadline)
+                    yield return null;
+                Assert.That(manager.IsConnected, Is.True, "Unity SignalR connection did not complete.");
+
+                manager.CreateRoom("Unity protocol test", 1, 2);
+                var lobbyDeadline = Time.realtimeSinceStartup + 20f;
+                while (lobby == null && Time.realtimeSinceStartup < lobbyDeadline)
+                    yield return null;
+                Assert.That(lobby, Is.Not.Null, "Unity client did not receive the created room.");
+                Assert.That(lobby.LocalPlayerId, Is.Not.Null.And.Not.Empty);
+                Assert.That(lobby.Players, Has.Length.EqualTo(1));
+            }
+            finally
+            {
+                manager.StatusChanged -= OnStatus;
+                manager.LobbyChanged -= OnLobby;
+                manager.Disconnect();
+                if (created)
+                    UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+
+            void OnStatus(string message)
+            {
+                if (message.StartsWith("Connection lost:", StringComparison.Ordinal))
+                    Debug.LogError(message);
+            }
+
+            void OnLobby(LobbySnapshotV1 snapshot)
+            {
+                lobby = snapshot;
+            }
+        }
+
         private static NetworkManager GetNetworkManager(out bool created)
         {
             var manager = UnityEngine.Object.FindAnyObjectByType<NetworkManager>();
@@ -432,6 +819,81 @@ namespace Alzheimer.Client.Tests
             return manager;
         }
 
+        private static PublicGameViewV1 CreatePublicView(GamePhaseV1 phase)
+        {
+            return new PublicGameViewV1
+            {
+                Phase = phase,
+                HostPlayerId = "host",
+                ActivePlayerId = "host",
+                RoundNumber = 1,
+                DrawPileCount = 40,
+                Players = new[]
+                {
+                    new PublicPlayerViewV1
+                    {
+                        PlayerId = "host",
+                        DisplayName = "Host",
+                        HandCount = 2
+                    },
+                    new PublicPlayerViewV1
+                    {
+                        PlayerId = "guest",
+                        DisplayName = "Guest",
+                        HandCount = 2
+                    }
+                },
+                DiscardPile = System.Array.Empty<CardViewV1>(),
+                ReactionDonePlayerIds = System.Array.Empty<string>()
+            };
+        }
+
+        private static Text FindActionLabel(Transform root, string label)
+        {
+            foreach (var text in root.GetComponentsInChildren<Text>(true))
+                if (text.text != null && text.text.Contains(label))
+                    return text;
+            return null;
+        }
+
+        private static void SetPrivateProperty(object target, string propertyName, object value)
+        {
+            var property = target.GetType().GetProperty(
+                propertyName,
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            Assert.That(property, Is.Not.Null, propertyName);
+            property.GetSetMethod(true).Invoke(target, new[] { value });
+        }
+
+        private static void SetPrivateField(object target, string fieldName, object value)
+        {
+            var field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, fieldName);
+            field.SetValue(target, value);
+        }
+
+        private static T GetPrivateField<T>(object target, string fieldName)
+        {
+            var field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, fieldName);
+            return (T)field.GetValue(target);
+        }
+
+        private static void InvokePrivate(object target, string methodName, params object[] arguments)
+        {
+            var method = target.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null, methodName);
+            method.Invoke(target, arguments);
+        }
+
+        private static void ResetNetworkManager(NetworkManager manager)
+        {
+            manager.Disconnect();
+            SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), null);
+            SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), null);
+            SetPrivateProperty(manager, nameof(NetworkManager.PrivateGame), null);
+        }
+
         private static void AssertNetworkSubscriptionsBounded()
         {
             var manager = UnityEngine.Object.FindAnyObjectByType<NetworkManager>();
@@ -439,7 +901,7 @@ namespace Alzheimer.Client.Tests
             foreach (var eventName in new[]
             {
                 "StatusChanged", "LobbyChanged", "PublicStateChanged", "PrivateStateChanged",
-                "CommandRejected", "RoomClosed"
+                "CommandAccepted", "CommandRejected", "RoomClosed"
             })
             {
                 var eventField = typeof(NetworkManager).GetField(
@@ -455,11 +917,11 @@ namespace Alzheimer.Client.Tests
         private static void AssertSceneUi(string sceneName)
         {
             Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(sceneName));
-            Assert.That(Object.FindObjectsByType<RuntimeSceneUi>(FindObjectsInactive.Include), Has.Length.EqualTo(1));
-            Assert.That(Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include), Has.Length.EqualTo(1));
-            Assert.That(Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Include), Has.Length.EqualTo(1));
-            Assert.That(Object.FindObjectsByType<GameManager>(FindObjectsInactive.Include), Has.Length.EqualTo(1));
-            Assert.That(Object.FindObjectsByType<NetworkManager>(FindObjectsInactive.Include), Has.Length.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType<RuntimeSceneUi>(FindObjectsInactive.Include), Has.Length.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include), Has.Length.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Include), Has.Length.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType<GameManager>(FindObjectsInactive.Include), Has.Length.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType<NetworkManager>(FindObjectsInactive.Include), Has.Length.EqualTo(1));
         }
     }
 }

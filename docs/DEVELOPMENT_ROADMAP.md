@@ -1,6 +1,6 @@
 # Alzheimer — implementation roadmap and verified status
 
-**Status updated:** 2026-11-27 on `main`. Unity compilation, all 12 Play Mode tests, an Android ARM64 IL2CPP development build, and install/launch on one connected physical device are now verified. The two-client Unity/LAN gameplay gate remains unverified.
+**Status updated:** 2026-12-03 on `feat/p3b2-ui-completion`. Earlier P3B-1 Unity/Android checks remain historical evidence only. P3B-2 gameplay UI source is implemented and .NET/generated-C# checks pass; current Unity Editor/Play Mode, Android, and two-Unity-client validation remain outstanding.
 
 ## Already present (by code inspection)
 
@@ -99,21 +99,42 @@
 6. [x] Resolve `com.unity.nuget.newtonsoft-json` using Unity Package Manager and record it in generated `packages-lock.json`.
 7. [~] Editor compilation, Play Mode tests, Android ARM64 IL2CPP build, and one-device launch are verified. Two actual Unity clients against the LAN server remain unverified, so P3B-1 acceptance is not complete.
 
-### P3B-2 progress — Unity projection protocol parity (2026-12-02)
+### P3B-2 progress — Unity mobile gameplay interface (2026-12-03)
 
 - [x] Add Unity DTOs for Queen's persistent reaction targets, round-completion reason, base/adjusted/cumulative scores, authorized revealed hands, and completed-round final-turn queues.
-- [x] Preserve the server's numeric `RoundCompletionReason` values and Newtonsoft DTOs under IL2CPP via `Assets/link.xml`.
-- [x] Add a serialization and deserialization compatibility test for the new fields and numeric enum encoding.
-- [ ] Render Queen reaction targets, reaction throws, ability/final-turn timers, and round/match results in the mobile UI.
-- [ ] Complete Unity-to-server and two-client gameplay validation; this DTO change does not establish transport or device compatibility.
+- [x] Render reaction throws using the selected hand index, a fresh command ID, and the current reaction-window ID. Keep rank matching and penalties server-authoritative; render the normal target rank or both Queen ranks and lock Done/deadline controls.
+- [x] Render Jack/Queen own-card selection and King own/opponent positions, temporary private reveals, authoritative ability/reaction countdowns, current player counts/penalties, and final-turn queues.
+- [x] Render authorized completed-round hands, caller, reason, base/adjusted/cumulative scores, and match winner IDs; retain the result through the next-round projection.
+- [x] Add UI/protocol regression tests for throw payloads, Queen ranks, Done/deadline locking, J/Q/K selection, ability timeout display, result visibility/ties, pending-command locking, ten-card scrolling, and ten-player/penalty display.
+- [ ] Run the current Play Mode suite in Unity 6000.6.10f1 and exercise repeated navigation, portrait/safe-area layout, and touch interaction.
+- [ ] Validate an Editor-host + Android-guest LAN match through scoring, including private-card disclosure checks. P3B-2 remains incomplete until two actual Unity clients finish a full round.
 
-Validation on 2026-12-02:
+Validation recorded for the preceding DTO-only change on 2026-12-02:
 
 - Unity 6000.6.10f1 batch Play Mode run — passed, 13/13 tests, including `RoundAndQueenProjectionsSerializeWithServerFieldNamesAndEnumValues`.
 - `dotnet run --project tests/Alzheimer.SmokeTests -c Release` — passed, 1,869 assertions.
 - `dotnet run --project tests/Alzheimer.Server.IntegrationTests -c Release` — passed, 216 assertions.
 - `dotnet build server/Alzheimer.Server -c Release` — passed, 0 warnings and 0 errors.
 - Unity-to-server LAN play, Android build/device testing, and two-Unity-client play were not run. P3B-2 remains in progress.
+
+Validation performed for the current UI source on 2026-12-03:
+
+- `dotnet run --project tests/Alzheimer.SmokeTests -c Release` — passed, 1,869 assertions.
+- `dotnet run --project tests/Alzheimer.Server.IntegrationTests -c Release` — passed, 216 assertions. This validates the .NET SignalR server/clients, not Unity.
+- `dotnet build server/Alzheimer.Server -c Release` — passed, 0 warnings and 0 errors.
+- `dotnet build client/Alzheimer.Client/Alzheimer.Client.slnx -c Release` — generated client, test, and editor C# assemblies compiled with 0 errors. The fresh compile reported existing UAC1001 protocol-DTO serialization analyzer warnings; this is not Unity Editor compilation.
+- Started `dotnet run --project server/Alzheimer.Server -- --urls http://0.0.0.0:5050`; `GET /health` returned status `ok`.
+- Unity batch Play Mode was attempted with Unity 6000.6.10f1. The invocation returned exit code 0 but produced neither the requested log nor test-results XML, so no Unity test or Editor compilation pass is claimed. The added `UnitySignalRClientConnectsAndCreatesRoomAgainstConfiguredServer` Play Mode test was not executed.
+- No Android IL2CPP build/device check, LAN play with Unity, physical touch check, or two-Unity-client round was performed.
+- `Assets/test1.unity` was confirmed as an unused default camera/light scene: it is not in EditorBuildSettings and has no references; the scene and its `.meta` were removed.
+
+Manual LAN follow-up:
+
+1. In a licensed Unity 6000.6.10f1 Editor, run the Play Mode suite. For the one-client transport check, set `ALZHEIMER_TEST_SERVER_URL=http://127.0.0.1:5050` before starting the test run; this test only connects and creates a room.
+2. Start the server with `dotnet run --project server/Alzheimer.Server -- --urls http://0.0.0.0:5050`, allow TCP 5050 through the PC firewall, and verify `/health`.
+3. Use a PC LAN IPv4 address (not `localhost`) in the Unity Editor host and Android guest server fields. Keep HTTP cleartext enabled only for development builds; use HTTPS/WSS for release.
+4. Host creates the room; phone joins; verify host-only start and private peeks; play normal draw/discard/replace, Jack/Queen/King, reaction throws (including wrong-throw card/penalty state), Done/deadlines, Alzheimer/final turns, and round scores/winners. Confirm the other client never receives private identities before authorized round completion.
+5. Repeat with the existing low-memory ARM64 IL2CPP workflow only after Editor compilation and Play Mode tests pass. No device networking or APK validation is established by the current results.
 
 ## P4 — release readiness
 
@@ -124,7 +145,7 @@ Validation on 2026-12-02:
 
 - `SceneBootstrap.cs` deduplicates runtime UI/EventSystem and uses `InputSystemUIInputModule`; its Play Mode coverage passes.
 - `manifest.json` and the generated package lock declare `com.unity.inputsystem` and `com.unity.nuget.newtonsoft-json`.
-- `NetworkManager` compiles in the licensed Editor and Android IL2CPP. Live Unity-to-P3A transport behavior remains unverified.
+- `NetworkManager` had historical Editor/Android IL2CPP validation during P3B-1; the current P3B-2 changes have not been built in the Unity Editor or Android.
 - MainMenu Create/Join/Leave/Start and the basic server-backed GameTable controls are source-implemented; Play Mode and two-client UI behavior are unverified.
 - `GameTableScreen` keeps hand values hidden by default and offers temporary reveals using only the local private projection; temporary reveal behavior is covered by passing Play Mode tests.
 - Android now requests Internet permission. Generated Gradle manifests enable cleartext only for development builds; release builds leave it disabled. HTTPS/WSS is required for release deployments.
