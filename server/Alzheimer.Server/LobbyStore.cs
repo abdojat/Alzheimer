@@ -1,4 +1,4 @@
-using Alzheimer.Core;
+﻿using Alzheimer.Core;
 using System.Security.Cryptography;
 
 namespace Alzheimer.Server;
@@ -228,7 +228,9 @@ public sealed class LobbyStore
             if (transition.Accepted || transition.Events.Count > 0)
                 room.ProcessedCommandIds.Add((player.PlayerId, command.CommandId));
             var update = transition.Events.Count > 0
-                ? CreateUpdate(room, transition.Events)
+                ? CreateUpdate(room, transition.Events, transition.Accepted
+                    ? new PresentationActionV1(command.Action, player.PlayerId, command.HandIndex,
+                        command.TargetPlayerId, command.TargetHandIndex) : null)
                 : null;
             var response = new GameCommandResponseV1(
                 1,
@@ -343,11 +345,11 @@ public sealed class LobbyStore
                 : null;
     }
 
-    private static GameStateUpdateBundle CreateUpdate(Lobby room, IReadOnlyList<GameEvent> events)
+    private static GameStateUpdateBundle CreateUpdate(Lobby room, IReadOnlyList<GameEvent> events, PresentationActionV1? presentation = null)
     {
         var engine = room.Engine ?? throw new InvalidOperationException("The room has no active match.");
         var sequence = ++room.UpdateSequence;
-        var publicUpdate = new GamePublicUpdateV1(1, sequence, engine.GetPublicView(), Array.AsReadOnly(events.ToArray()));
+        var publicUpdate = new GamePublicUpdateV1(1, sequence, engine.GetPublicView(), Array.AsReadOnly(events.ToArray()), presentation);
         var privateUpdates = room.Players.Select(player =>
             (player.ConnectionId, new GamePrivateUpdateV1(1, sequence, engine.GetPlayerView(player.PlayerId)))).ToArray();
         return new GameStateUpdateBundle(room.Code, publicUpdate, privateUpdates);

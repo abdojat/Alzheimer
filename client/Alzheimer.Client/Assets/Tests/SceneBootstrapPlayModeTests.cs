@@ -23,6 +23,35 @@ namespace Alzheimer.Client.Tests
 {
     public sealed class SceneBootstrapPlayModeTests
     {
+        [Test]
+        public void PublicMotionSequenceWorksWhenResponsePrecedesBroadcastAndSkipsObsoleteUpdates()
+        {
+            var manager = GetNetworkManager(out var created);
+            var calls = 0;
+            Action<GamePublicUpdateV1> listener = _ => calls++;
+            try
+            {
+                manager.Disconnect();
+                manager.PublicTransitionReceived += listener;
+                var view = CreatePublicView(GamePhaseV1.AwaitingDraw);
+                InvokePrivate(manager, "ApplyPublicState", 10L, view);
+                var update = new GamePublicUpdateV1 { Sequence = 10, View = view };
+                InvokePrivate(manager, "ApplyPublicTransition", update);
+                InvokePrivate(manager, "ApplyPublicTransition", update);
+                InvokePrivate(manager, "ApplyPublicTransition", new GamePublicUpdateV1 { Sequence = 9, View = view });
+                Assert.That(calls, Is.EqualTo(1));
+                InvokePrivate(manager, "ApplyPublicTransition", new GamePublicUpdateV1 { Sequence = 11, View = view });
+                Assert.That(calls, Is.EqualTo(2));
+                Assert.That(manager.PublicSequence, Is.EqualTo(11));
+            }
+            finally
+            {
+                manager.PublicTransitionReceived -= listener;
+                ResetNetworkManager(manager);
+                if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
         [UnityTest]
         public IEnumerator RepeatedMenuAndTableTransitionsKeepOneUiStack()
         {

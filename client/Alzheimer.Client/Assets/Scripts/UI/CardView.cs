@@ -14,6 +14,7 @@ namespace Alzheimer.Client.UI
         public bool IsRevealed { get; private set; }
 
         internal bool SuppressNextTap;
+        private float _flipUntil;
         private Button _button;
         private Text _label;
         private Image _image;
@@ -44,6 +45,16 @@ namespace Alzheimer.Client.UI
             Selected?.Invoke(this);
         }
 
+        private void Update()
+        {
+            if (_flipUntil <= 0f) return;
+            var remaining = _flipUntil - Time.unscaledTime;
+            if (remaining <= 0f || TablePresentationSettings.ReducedMotion)
+            { _flipUntil = 0f; transform.localScale = Vector3.one; return; }
+            var t = 1f - remaining / TablePresentationSettings.FlipSeconds;
+            transform.localScale = new Vector3(Mathf.Max(.08f, TablePresentationSettings.Ease(t)), 1f, 1f);
+        }
+
         public void SetSelected(bool selected)
         {
             IsSelected = selected;
@@ -60,6 +71,8 @@ namespace Alzheimer.Client.UI
 
         public void Reveal(string value)
         {
+            if (!IsRevealed && !TablePresentationSettings.ReducedMotion)
+                _flipUntil = Time.unscaledTime + TablePresentationSettings.FlipSeconds;
             IsRevealed = true;
             if (_label != null)
                 _label.text = value;
@@ -69,6 +82,8 @@ namespace Alzheimer.Client.UI
 
         public void SetFaceDown()
         {
+            _flipUntil = 0f;
+            transform.localScale = Vector3.one;
             IsRevealed = false;
             if (_label != null)
                 _label.text = "?";

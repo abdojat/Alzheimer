@@ -12,6 +12,7 @@ namespace Alzheimer.Client.UI
     {
         private string _kingTargetPlayerId;
         private int _kingTargetIndex = -1;
+        private TableAnimationCoordinator _animations;
         private RoundTableLayout _table;
         private Text _turn;
         private Text _status;
@@ -71,6 +72,8 @@ namespace Alzheimer.Client.UI
             _drawnCardImage = privateDrawLabel.transform.parent.GetComponent<Image>();
             _drawnArtwork = new PlayingCardArtwork(privateDrawLabel.transform.parent);
             HideDrawnArtwork();
+            _animations = panel.gameObject.AddComponent<TableAnimationCoordinator>();
+            _animations.Initialize(_table, (RectTransform)_drawPileLabel.transform.parent, (RectTransform)_discardPileLabel.transform.parent);
 
             _timer = CreateText(panel.transform, "ReactionTimer", "Reaction: --", 34);
             _timer.fontSize = 25;
@@ -129,6 +132,7 @@ namespace Alzheimer.Client.UI
             {
                 UnsubscribeNetworkEvents();
                 _network.PublicStateChanged += HandlePublicState;
+                _network.PublicTransitionReceived += HandleTransition;
                 _network.PrivateStateChanged += HandlePrivateState;
                 _network.StatusChanged += HandleConnectionStatus;
                 _network.CommandAccepted += HandleCommandAccepted;
@@ -144,6 +148,7 @@ namespace Alzheimer.Client.UI
         private void OnDisable()
         {
             UnsubscribeNetworkEvents();
+            _animations?.Cancel();
         }
 
         private void UnsubscribeNetworkEvents()
@@ -151,6 +156,7 @@ namespace Alzheimer.Client.UI
             if (_network == null)
                 return;
             _network.PublicStateChanged -= HandlePublicState;
+            _network.PublicTransitionReceived -= HandleTransition;
             _network.PrivateStateChanged -= HandlePrivateState;
             _network.StatusChanged -= HandleConnectionStatus;
             _network.CommandAccepted -= HandleCommandAccepted;
@@ -231,6 +237,7 @@ namespace Alzheimer.Client.UI
 
         private void HandleRoomClosed()
         {
+            _animations.Cancel();
             ClearKingTarget();
             _submissionPending = false;
             _pendingCommandId = null;
@@ -249,6 +256,7 @@ namespace Alzheimer.Client.UI
                 _status.text = message;
                 if (message.StartsWith("Connection lost:", StringComparison.Ordinal))
                 {
+                    _animations.Cancel();
                     _submissionPending = false;
                     _pendingCommandId = null;
                     _initialRevealRequested = false;
@@ -277,6 +285,11 @@ namespace Alzheimer.Client.UI
             }
         }
 
+        private void HandleTransition(GamePublicUpdateV1 update)
+        {
+            _animations.Apply(update);
+        }
+
         private void HandlePublicState(PublicGameViewV1 publicView)
         {
             if (publicView == null)
@@ -284,6 +297,7 @@ namespace Alzheimer.Client.UI
             ClearKingTarget();
             _table.DismissMagnifier();
             RenderSeats(publicView);
+            _animations.Observe(publicView);
             var activeName = FindPlayerName(publicView, publicView.ActivePlayerId);
             var turnQueue = publicView.PendingFinalTurnPlayerIds;
             if (publicView.IsFinalTurnMode)
@@ -303,7 +317,10 @@ namespace Alzheimer.Client.UI
             _playersText.text = FormatPlayers(publicView);
             if (turnQueue != null && turnQueue.Length > 0
                 && (publicView.IsFinalTurnMode || !string.IsNullOrEmpty(publicView.CallerId)))
+            {
                 _playersText.text += "\nFinal-turn queue: " + FormatPlayerQueue(publicView, turnQueue);
+                _turn.text += "\nFinal turns: " + FormatPlayerQueue(publicView, turnQueue);
+            }
             _status.text = FormatPhase(publicView.Phase)
                 + (string.IsNullOrEmpty(publicView.CallerId)
                     ? ""

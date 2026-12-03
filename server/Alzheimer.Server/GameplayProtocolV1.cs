@@ -1,4 +1,4 @@
-using Alzheimer.Core;
+﻿using Alzheimer.Core;
 
 namespace Alzheimer.Server;
 
@@ -29,11 +29,17 @@ public sealed record GameplayCommandV1(
     int? TargetHandIndex = null,
     long? ReactionWindowId = null);
 
+// Optional public motion endpoints, created only after engine acceptance. Never contains cards.
+public sealed record PresentationActionV1(
+    GameplayActionTypeV1 Action, string PlayerId, int? HandIndex,
+    string? TargetPlayerId, int? TargetHandIndex);
+
 public sealed record GamePublicUpdateV1(
     int ProtocolVersion,
     long Sequence,
     PublicGameView View,
-    IReadOnlyList<GameEvent> Events);
+    IReadOnlyList<GameEvent> Events,
+    PresentationActionV1? Presentation = null);
 
 public sealed record GamePrivateUpdateV1(int ProtocolVersion, long Sequence, PlayerGameView View);
 

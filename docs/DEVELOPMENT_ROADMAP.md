@@ -279,3 +279,17 @@ release, exit and state changes dismiss it. The side controls remain phase-speci
 Unity interactive Play Mode: 34 passed, zero failed, two intentional live/manual
 skips (`builds/validation/roundtable-b.xml`). Phone detected via bundled ADB;
 redesigned APK and live retest still pending.
+
+
+Round-table Milestone C: bounded pooled card motion (48 visuals maximum) now
+consumes confirmed public transitions, coalescing obsolete sequences with no input
+or timer delay. Deal staggers 12 ms per card; movement 230?320 ms; King opposing
+curves 460 ms; authorized local face presentation 250 ms. Discard faces come only
+from the public pile; swaps and penalty cards stay opaque. Call/round banners and
+reduced-motion skipping are available. An optional protocol-v1 `presentation`
+field supplies accepted action endpoints because legacy ability events omit
+King targets. It contains action/player IDs/indices only; no core/rulebook changes.
+Unity 6000.6.10f1 Play Mode: 36 passed / zero failed / two intentional skips
+(`builds/validation/roundtable-c2.xml`). SignalR integration: 217 assertions,
+including public King endpoint metadata and existing serialized privacy checks.
+IL2CPP linker preserves the added DTOs. Device motion/UX acceptance remains open.

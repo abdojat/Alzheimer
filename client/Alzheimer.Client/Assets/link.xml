@@ -1,4 +1,4 @@
-<linker>
+﻿<linker>
   <assembly fullname="Alzheimer.Client">
     <type fullname="Alzheimer.Client.Networking.GameplayActionV1" preserve="all" />
     <type fullname="Alzheimer.Client.Networking.GamePhaseV1" preserve="all" />
@@ -24,5 +24,8 @@
     <type fullname="Alzheimer.Client.Networking.GameCommandResponseV1" preserve="all" />
     <type fullname="Alzheimer.Client.Networking.GameplayCommandV1" preserve="all" />
     <type fullname="Alzheimer.Client.Networking.NegotiateResponseV1" preserve="all" />
+    <type fullname="Alzheimer.Client.Networking.PresentationActionV1" preserve="all" />
+    <type fullname="Alzheimer.Client.Networking.GameEventV1" preserve="all" />
+    <type fullname="Alzheimer.Client.Networking.GameEventTypeV1" preserve="all" />
   </assembly>
 </linker>

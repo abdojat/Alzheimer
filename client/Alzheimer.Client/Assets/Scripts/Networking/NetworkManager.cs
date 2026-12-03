@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
@@ -25,6 +25,8 @@ namespace Alzheimer.Client.Networking
         public event Action<string> StatusChanged;
         public event Action<LobbySnapshotV1> LobbyChanged;
         public event Action<PublicGameViewV1> PublicStateChanged;
+        public event Action<GamePublicUpdateV1> PublicTransitionReceived;
+        private long _motionSequence;
         public event Action<PlayerGameViewV1> PrivateStateChanged;
         public event Action<Guid> CommandAccepted;
         public event Action<string> CommandRejected;
@@ -306,6 +308,7 @@ namespace Alzheimer.Client.Networking
             PrivateGame = null;
             LocalPlayerId = null;
             PublicSequence = 0;
+            _motionSequence = 0;
             PrivateSequence = 0;
         }
 
@@ -700,7 +703,7 @@ namespace Alzheimer.Client.Networking
                 var update = arguments[0].ToObject<GamePublicUpdateV1>();
                 if (update == null || update.View == null)
                     throw new InvalidOperationException("Server sent an invalid public game update.");
-                RunOnMainThread(() => ApplyPublicState(update.Sequence, update.View), generation);
+                RunOnMainThread(() => ApplyPublicTransition(update), generation);
             }
             else if (target == "GamePrivateStateUpdatedV1")
             {
@@ -761,6 +764,17 @@ namespace Alzheimer.Client.Networking
 
             foreach (var source in pending)
                 source.TrySetCanceled();
+        }
+
+        private void ApplyPublicTransition(GamePublicUpdateV1 update)
+        {
+            // Broadcast can arrive after the invocation has already applied this snapshot.
+            // A separate sequence gate delivers each motion once in either ordering.
+            var obsolete = update.Sequence < PublicSequence;
+            ApplyPublicState(update.Sequence, update.View);
+            if (obsolete || update.Sequence <= _motionSequence) return;
+            _motionSequence = update.Sequence;
+            PublicTransitionReceived?.Invoke(update);
         }
 
         private void ApplyPublicState(long sequence, PublicGameViewV1 view)

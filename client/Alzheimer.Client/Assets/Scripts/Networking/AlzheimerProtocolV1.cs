@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text;
 using Newtonsoft.Json;
@@ -195,9 +195,37 @@ namespace Alzheimer.Client.Networking
         [JsonProperty("canEndTurn")] public bool CanEndTurn;
     }
 
+    public enum GameEventTypeV1
+    {
+        InitialCardsPeeked, TurnStarted, CardDrawn, DrawnCardDiscarded, HandCardReplaced,
+        AbilityWindowOpened, AbilityResolved, AbilityExpired, ReactionWindowStarted,
+        AlzheimerCalled, TurnEnded, ReactionCardThrown, IncorrectReactionThrow,
+        ReactionDone, ReactionWindowCompleted, RoundCompleted, RoundStarted, MatchCompleted
+    }
+
+    [Serializable]
+    public sealed class GameEventV1
+    {
+        [JsonProperty("type")] public GameEventTypeV1 Type;
+        [JsonProperty("playerId")] public string PlayerId;
+        [JsonProperty("handIndex")] public int? HandIndex;
+    }
+
+    [Serializable]
+    public sealed class PresentationActionV1
+    {
+        [JsonProperty("action")] public GameplayActionV1 Action;
+        [JsonProperty("playerId")] public string PlayerId;
+        [JsonProperty("handIndex")] public int? HandIndex;
+        [JsonProperty("targetPlayerId")] public string TargetPlayerId;
+        [JsonProperty("targetHandIndex")] public int? TargetHandIndex;
+    }
+
     [Serializable]
     public sealed class GamePublicUpdateV1
     {
+        [JsonProperty("events")] public GameEventV1[] Events;
+        [JsonProperty("presentation")] public PresentationActionV1 Presentation;
         [JsonProperty("protocolVersion")] public int ProtocolVersion;
         [JsonProperty("sequence")] public long Sequence;
         [JsonProperty("view")] public PublicGameViewV1 View;

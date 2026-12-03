@@ -79,6 +79,8 @@ namespace Alzheimer.Client.UI
             if (_rect.rect.size != _lastSize) Layout();
         }
 
+        public void RefreshGeometry() { Layout(); }
+
         private void Layout()
         {
             _lastSize = _rect.rect.size;

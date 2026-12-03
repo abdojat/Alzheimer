@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.Json;
 using System.Threading.Channels;
 using Alzheimer.Core;
@@ -269,6 +269,11 @@ try
             var publicSwapUpdate = await ReadUntil(
                 host.PublicUpdates.Reader,
                 update => update.Sequence == swap.StateSequence);
+            Check(publicSwapUpdate.Presentation is
+                { Action: GameplayActionTypeV1.ResolveKingAbility, HandIndex: 2, TargetHandIndex: 0 }
+                && publicSwapUpdate.Presentation.PlayerId == view.ActivePlayerId
+                && publicSwapUpdate.Presentation.TargetPlayerId == otherPlayerId,
+                "accepted King motion metadata contains server-mapped actor and public positions only");
             var hostAfterSwap = await ReadUntil(host.PrivateUpdates.Reader, update => update.Sequence == swap.StateSequence);
             var guestAfterSwap = await ReadUntil(guest.PrivateUpdates.Reader, update => update.Sequence == swap.StateSequence);
             var publicSwapJson = JsonSerializer.Serialize(publicSwapUpdate, jsonOptions);

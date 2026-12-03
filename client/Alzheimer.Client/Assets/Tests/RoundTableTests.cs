@@ -8,6 +8,48 @@ namespace Alzheimer.Client.Tests
 {
     public sealed class RoundTableTests
     {
+        [Test]
+        public void ConfirmedKingMotionIsOpaqueBoundedAndCancellable()
+        {
+            var go = new GameObject("AnimatedTable", typeof(RectTransform));
+            var reduced = TablePresentationSettings.ReducedMotion;
+            try
+            {
+                TablePresentationSettings.ReducedMotion = false;
+                ((RectTransform)go.transform).sizeDelta = new Vector2(1450, 900);
+                var table = go.AddComponent<RoundTableLayout>(); table.Initialize();
+                var view = new PublicGameViewV1 { RoundNumber = 1, Phase = GamePhaseV1.AwaitingPostResolutionDecision,
+                    Players = new[] { new PublicPlayerViewV1 { PlayerId = "a", HandCount = 4 }, new PublicPlayerViewV1 { PlayerId = "b", HandCount = 4 } } };
+                table.Render(view, "a", null, false);
+                var draw = new GameObject("Draw", typeof(RectTransform)); draw.transform.SetParent(go.transform, false);
+                var discard = new GameObject("Discard", typeof(RectTransform)); discard.transform.SetParent(go.transform, false);
+                var coordinator = go.AddComponent<TableAnimationCoordinator>();
+                coordinator.Initialize(table, (RectTransform)draw.transform, (RectTransform)discard.transform);
+                coordinator.Observe(view);
+                var update = new GamePublicUpdateV1 { Sequence = 1, View = view,
+                    Presentation = new PresentationActionV1 { Action = GameplayActionV1.ResolveKingAbility,
+                        PlayerId = "a", HandIndex = 0, TargetPlayerId = "b", TargetHandIndex = 2 } };
+                coordinator.Apply(update);
+                Assert.That(coordinator.ActiveMotionCount, Is.EqualTo(3));
+                var motions = go.GetComponentsInChildren<CardMotionView>(true);
+                Assert.That(motions.Length, Is.EqualTo(3));
+                foreach (var motion in motions)
+                {
+                    Assert.That(motion.transform.Find("TopCorner").GetComponent<UnityEngine.UI.Text>().text, Is.Empty);
+                    motion.Tick(Time.unscaledTime + 1f);
+                    Assert.That(motion.gameObject.activeSelf, Is.False);
+                }
+                for (var i = 2; i < 100; i++) { update.Sequence = i; coordinator.Apply(update); }
+                Assert.That(go.GetComponentsInChildren<CardMotionView>(true).Length, Is.EqualTo(3));
+                coordinator.Cancel(); Assert.That(coordinator.ActiveMotionCount, Is.Zero);
+                foreach (var motion in motions) Assert.That(motion.IsRunning, Is.False);
+                TablePresentationSettings.ReducedMotion = true;
+                update.Sequence = 100; coordinator.Apply(update);
+                Assert.That(coordinator.ActiveMotionCount, Is.Zero);
+            }
+            finally { TablePresentationSettings.ReducedMotion = reduced; UnityEngine.Object.DestroyImmediate(go); }
+        }
+
         [TestCase(2)] [TestCase(3)] [TestCase(4)] [TestCase(6)] [TestCase(8)] [TestCase(10)]
         public void SeatsPreserveOrderAndStayInsideTable(int count)
         {
