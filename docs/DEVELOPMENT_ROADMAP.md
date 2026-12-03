@@ -529,3 +529,6 @@ Release APK: `builds/android/Alzheimer.apk`, SHA256
 This release build was not installed or tested on a physical phone. Earlier icon
 installation evidence above refers to the previous build. Physical touch and
 remaining live multiplayer acceptance checks remain open.
+
+Root web configuration (2026-12-03): local browser server configuration now lives in repository-root .env.local, loaded by web/next.config.ts. Root .env.example is tracked; local values remain ignored. Deployment and web-local environment variables retain precedence. No gameplay or Unity changes.
+Validation for root configuration: npm run test (38 passed), npm run build (passed), dotnet run --project tests/Alzheimer.SmokeTests (passed), and dotnet run --project tests/Alzheimer.Server.IntegrationTests (236 assertions passed). Verified the root environment URL is embedded in the generated browser JavaScript. No fresh Unity or device validation for this web-only change.

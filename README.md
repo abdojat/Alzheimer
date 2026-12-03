@@ -402,3 +402,5 @@ The fresh ARM64 development APK built and installed successfully; the new icon
 was visually verified on the phone home screen; the owner confirmed app-drawer visibility.
 See the Android launcher icon record in [the roadmap](docs/DEVELOPMENT_ROADMAP.md)
 for commands, resources, safe-area sizing and evidence.
+
+Web server URL: edit the repository-root .env.local (copy .env.example for a fresh checkout), then restart the web dev server or rebuild. See docs/WEB_CLIENT.md.

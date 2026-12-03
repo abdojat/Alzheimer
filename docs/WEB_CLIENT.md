@@ -20,9 +20,9 @@ dotnet run --project server/Alzheimer.Server --no-launch-profile --urls http://l
 In a second terminal:
 
 ```powershell
-cd web
 Copy-Item .env.example .env.local
 # Edit .env.local: NEXT_PUBLIC_ALZHEIMER_SERVER_URL=http://localhost:5050
+cd web
 npm ci
 npm run dev
 ```
@@ -30,6 +30,11 @@ npm run dev
 Open `http://localhost:3000/en` in two independent browser contexts. `/ar` is
 Arabic. Create a room, share the six-character code, join and let the host start.
 Guest names need 1–24 characters. No account is required.
+
+The local `.env.local` file lives in the repository root and is ignored by Git.
+`web/next.config.ts` loads it automatically. Deployment environment variables
+and any existing `web/.env*` values take precedence; keep local settings in the
+root file to avoid conflicting values. Restart the dev server after editing it.
 
 The public server URL is an origin, without `/hubs/lobby`, paths, queries,
 fragments or credentials. HTTPS pages require an HTTPS server. Next embeds
