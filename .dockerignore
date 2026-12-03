@@ -15,3 +15,5 @@ builds
 *.aab
 
 web
+.env
+.env.*

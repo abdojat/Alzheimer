@@ -11,8 +11,33 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Configuration;
 
 var assertions = 0;
+var envDirectory = Path.Combine(Path.GetTempPath(), "alzheimer-env-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(envDirectory);
+try
+{
+    var configuration = new ConfigurationBuilder().Build();
+    Check(BrowserOrigins.ReadConfiguration(configuration, envDirectory) is null, "missing local env retains production deny default");
+    File.WriteAllText(Path.Combine(envDirectory, ".env"), "# Shared web/server settings\nNEXT_PUBLIC_ALZHEIMER_SERVER_URL=https://server.example\nexport ALZHEIMER_ALLOWED_ORIGINS = \"https://cards.example,http://localhost:3000\"\n");
+    var fromFile = BrowserOrigins.ReadConfiguration(configuration, envDirectory);
+    Check(BrowserOrigins.Parse(fromFile, false).SequenceEqual(new[] { "https://cards.example", "http://localhost:3000" }), "root env supports quoted comma-separated CORS origins");
+    var projectDirectory = Path.Combine(envDirectory, "server", "Alzheimer.Server");
+    Directory.CreateDirectory(projectDirectory);
+    File.WriteAllText(Path.Combine(projectDirectory, "Alzheimer.Server.csproj"), "");
+    Check(BrowserOrigins.ReadConfiguration(configuration, projectDirectory) == fromFile, "dotnet project content root resolves repository env");
+    var overrides = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ALZHEIMER_ALLOWED_ORIGINS"] = "" }).Build();
+    Check(BrowserOrigins.ReadConfiguration(overrides, projectDirectory) == "", "explicit empty hosting setting overrides file");
+    overrides["ALZHEIMER_ALLOWED_ORIGINS"] = "https://host.example";
+    Check(BrowserOrigins.ReadConfiguration(overrides, projectDirectory) == "https://host.example", "hosting setting overrides file origins");
+    File.WriteAllText(Path.Combine(envDirectory, ".env"), "ALZHEIMER_ALLOWED_ORIGINS=*\n");
+    var rejectedFile = false;
+    try { BrowserOrigins.Parse(BrowserOrigins.ReadConfiguration(configuration, envDirectory), false); }
+    catch (InvalidOperationException) { rejectedFile = true; }
+    Check(rejectedFile, "env file cannot bypass origin validation");
+}
+finally { Directory.Delete(envDirectory, recursive: true); }
 var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 var seed = FindSeedWithJackAndKingInDrawPile();
 var clock = new ManualGameClock(DateTimeOffset.UtcNow);

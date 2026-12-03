@@ -20,8 +20,8 @@ dotnet run --project server/Alzheimer.Server --no-launch-profile --urls http://l
 In a second terminal:
 
 ```powershell
-Copy-Item .env.example .env.local
-# Edit .env.local: NEXT_PUBLIC_ALZHEIMER_SERVER_URL=http://localhost:5050
+Copy-Item .env.example .env
+# Edit .env: NEXT_PUBLIC_ALZHEIMER_SERVER_URL=http://localhost:5050
 cd web
 npm ci
 npm run dev
@@ -31,7 +31,7 @@ Open `http://localhost:3000/en` in two independent browser contexts. `/ar` is
 Arabic. Create a room, share the six-character code, join and let the host start.
 Guest names need 1–24 characters. No account is required.
 
-The local `.env.local` file lives in the repository root and is ignored by Git.
+The local `.env` file lives in the repository root and is ignored by Git.
 `web/next.config.ts` loads it automatically. Deployment environment variables
 and any existing `web/.env*` values take precedence; keep local settings in the
 root file to avoid conflicting values. Restart the dev server after editing it.
@@ -153,7 +153,14 @@ or tab closure does not retain an active match.
 
 ## CORS and WebSocket Origin checks
 
-On the existing Render server, set this after the actual frontend domain is known:
+Edit `ALZHEIMER_ALLOWED_ORIGINS` in the repository-root `.env` and restart the
+server. Both `dotnet run --project server/Alzheimer.Server` and startup from the
+repository root read this file. Plain or single/double-quoted values are supported;
+put comments on separate lines. Existing hosting environment or command-line
+settings take precedence, including an explicitly empty value.
+
+For Render, set the same variable in the service environment after the actual
+frontend domain is known (local `.env` files are excluded from Git and Docker):
 
 ```text
 ALZHEIMER_ALLOWED_ORIGINS=https://YOUR-FRONTEND.vercel.app,http://localhost:3000

@@ -6,7 +6,7 @@ import { loadEnvFile } from "node:process";
 
 // Keep local web configuration at the repository root. Deployment variables
 // and Next.js's web-local environment files retain precedence.
-const rootEnvFile = resolve(__dirname, "../.env.local");
+const rootEnvFile = resolve(__dirname, "../.env");
 if (existsSync(rootEnvFile)) loadEnvFile(rootEnvFile);
 
 const config: NextConfig = {

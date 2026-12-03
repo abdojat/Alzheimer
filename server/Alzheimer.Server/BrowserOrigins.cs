@@ -4,6 +4,35 @@ public static class BrowserOrigins
 {
     public const string Policy = "BrowserClients";
 
+    public static string? ReadConfiguration(IConfiguration configuration, string contentRoot)
+    {
+        // Hosting environment variables and command-line settings override the local file.
+        var configured = configuration["ALZHEIMER_ALLOWED_ORIGINS"];
+        if (configured is not null) return configured;
+        var directory = File.Exists(Path.Combine(contentRoot, "Alzheimer.Server.csproj"))
+            ? Path.GetFullPath(Path.Combine(contentRoot, "../.."))
+            : contentRoot;
+        var path = Path.Combine(directory, ".env");
+        if (!File.Exists(path)) return null;
+
+        string? value = null;
+        foreach (var line in File.ReadLines(path))
+        {
+            var entry = line.Trim();
+            if (entry.StartsWith("export ", StringComparison.Ordinal)) entry = entry[7..].TrimStart();
+            var separator = entry.IndexOf('=');
+            if (separator < 0 || entry[..separator].Trim() != "ALZHEIMER_ALLOWED_ORIGINS") continue;
+            value = entry[(separator + 1)..].Trim();
+            if (value.StartsWith('"') || value.StartsWith('\''))
+            {
+                if (value.Length < 2 || value[^1] != value[0])
+                    throw new InvalidOperationException("Unclosed quote in ALZHEIMER_ALLOWED_ORIGINS in .env.");
+                value = value[1..^1];
+            }
+        }
+        return value;
+    }
+
     public static string[] Parse(string? configured, bool development)
     {
         var origins = new HashSet<string>(StringComparer.Ordinal);

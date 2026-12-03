@@ -403,4 +403,5 @@ was visually verified on the phone home screen; the owner confirmed app-drawer v
 See the Android launcher icon record in [the roadmap](docs/DEVELOPMENT_ROADMAP.md)
 for commands, resources, safe-area sizing and evidence.
 
-Web server URL: edit the repository-root .env.local (copy .env.example for a fresh checkout), then restart the web dev server or rebuild. See docs/WEB_CLIENT.md.
+Web server URL: edit the repository-root .env (copy .env.example for a fresh checkout), then restart the web dev server or rebuild. See docs/WEB_CLIENT.md.
+Server CORS: edit ALZHEIMER_ALLOWED_ORIGINS in the same root .env (comma-separated browser origins), then restart the server. Hosting settings take precedence.

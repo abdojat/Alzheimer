@@ -2,7 +2,9 @@ using Alzheimer.Core;
 using Alzheimer.Server;
 
 var builder = WebApplication.CreateBuilder(args);
-var browserOrigins = BrowserOrigins.Parse(builder.Configuration["ALZHEIMER_ALLOWED_ORIGINS"], builder.Environment.IsDevelopment());
+var browserOrigins = BrowserOrigins.Parse(
+    BrowserOrigins.ReadConfiguration(builder.Configuration, builder.Environment.ContentRootPath),
+    builder.Environment.IsDevelopment());
 builder.Services.AddBrowserCors(browserOrigins);
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IGameClock, SystemGameClock>();
