@@ -24,6 +24,45 @@ namespace Alzheimer.Client.Tests
     public sealed class SceneBootstrapPlayModeTests
     {
         [Test]
+        public void ClosedRoomClearsGameplayAndLobbyAndMenuAllowsAnotherRoom()
+        {
+            var manager = GetNetworkManager(out var created);
+            var root = new GameObject("RoomCleanupMenu", typeof(RectTransform));
+            try
+            {
+                manager.Disconnect();
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                SetPrivateProperty(manager, nameof(NetworkManager.Lobby), new LobbySnapshotV1
+                {
+                    Code = "OLD123", LocalPlayerId = "host", MaxPlayers = 2,
+                    Players = new[] { new LobbyPlayerV1 { PlayerId = "host", DisplayName = "Host", IsHost = true } }
+                });
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), CreatePublicView(GamePhaseV1.AwaitingDraw));
+                SetPrivateProperty(manager, nameof(NetworkManager.PrivateGame), new PlayerGameViewV1());
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicSequence), 75L);
+                SetPrivateProperty(manager, nameof(NetworkManager.PrivateSequence), 75L);
+                var menu = root.AddComponent<MainMenuScreen>(); menu.Initialize(root);
+                Assert.That(GetPrivateField<Button>(menu, "_leaveButton").gameObject.activeSelf, Is.True);
+                Assert.That(GetPrivateField<Button>(menu, "_joinButton").interactable, Is.False);
+                InvokePrivate(manager, "HandleServerRoomClosed");
+                Assert.That(manager.Lobby, Is.Null);
+                Assert.That(manager.PublicGame, Is.Null);
+                Assert.That(manager.PrivateGame, Is.Null);
+                Assert.That(manager.LocalPlayerId, Is.Null);
+                Assert.That(manager.PublicSequence, Is.Zero);
+                Assert.That(manager.PrivateSequence, Is.Zero);
+                Assert.That(GetPrivateField<Button>(menu, "_leaveButton").gameObject.activeSelf, Is.False);
+                Assert.That(GetPrivateField<Button>(menu, "_joinButton").interactable, Is.True);
+                Assert.That(GetPrivateField<InputField>(menu, "_roomCode").text, Is.Empty);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root); ResetNetworkManager(manager);
+                if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
+        [Test]
         public void PublicMotionSequenceWorksWhenResponsePrecedesBroadcastAndSkipsObsoleteUpdates()
         {
             var manager = GetNetworkManager(out var created);

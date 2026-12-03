@@ -351,3 +351,14 @@ screenshot was inspected. This is not yet a redesigned scored multiplayer pass.
 The build wrapper now rejects stale APKs when interactive Unity exits 0 despite
 player compile failure. Full Editor retest: roundtable-e.xml, 37 pass / 0 fail /
 2 intentional live/manual skips. See docs/ROUND_TABLE_REDESIGN.md for evidence.
+
+
+Live acceptance exposed a lobby UX/state regression: the menu had no Leave Room,
+while old public/private sequence counters survived leaving. The fix adds an
+explicit Leave Room action and pending/membership locking, fully clears closed
+room state and ignores retired-room messages. Unity full suite:
+`roundtable-room-fix.xml`, 38 passed / 0 failed / 2 intentional skips. SignalR
+integration: 219 assertions, including leaving and joining another lobby on the
+same connection and removal of an empty departed lobby. Fresh room-fix APK build
+is in progress. Actual redesigned scoring remains unverified: manual attempts
+reached peeks/Android turn but did not produce completed-round XML.

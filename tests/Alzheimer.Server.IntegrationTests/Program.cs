@@ -354,6 +354,23 @@ try
     Check(view.MatchCompleted && view.WinnerPlayerIds.Count > 0,
         "two SignalR clients complete a full match without real-time deadline waits");
 
+    await using (var switching = CreateClient(uri).Connection)
+    {
+        await switching.StartAsync();
+        var ownLobby = await switching.InvokeAsync<LobbySnapshot>("CreateRoom", 1, 2, "Room switch check");
+        await switching.InvokeAsync("LeaveRoom");
+        var destination = await lateJoiner.Connection.InvokeAsync<LobbySnapshot>("CreateRoom", 1, 2, "Destination");
+        var switched = await switching.InvokeAsync<LobbySnapshot>("JoinRoom", destination.Code, "Room switch check");
+        Check(switched.Code == destination.Code && switched.Players.Count == 2,
+            "leaving a lobby permits joining another room on the same connection");
+        await switching.InvokeAsync("LeaveRoom");
+        var expiredRejected = false;
+        try { await switching.InvokeAsync<LobbySnapshot>("JoinRoom", ownLobby.Code, "Room switch check"); }
+        catch (HubException) { expiredRejected = true; }
+        Check(expiredRejected, "an empty departed lobby is removed rather than left stale");
+        await lateJoiner.Connection.InvokeAsync("LeaveRoom");
+    }
+
     Console.WriteLine($"Passed {assertions} SignalR integration assertions.");
 }
 finally

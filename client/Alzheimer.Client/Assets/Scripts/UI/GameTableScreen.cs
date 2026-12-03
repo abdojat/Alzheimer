@@ -257,7 +257,11 @@ namespace Alzheimer.Client.UI
             ClearKingTarget();
             _submissionPending = false;
             _pendingCommandId = null;
-            _status.text = "Room closed by server. Active-match disconnect policy: no reconnect.";
+            foreach (var card in _cards) { card.SetFaceDown(); card.SetInteractable(false); }
+            foreach (var button in _actionParent.GetComponentsInChildren<Button>()) button.interactable = false;
+            _drawnRevealUntilUtc = default; _handRevealUntilUtc = default;
+            _revealedHandIndices.Clear(); _drawnCardText.text = ""; HideDrawnArtwork();
+            _status.text = "Room closed. Leave the table to create or join another room.";
             if (_network?.PrivateGame != null)
             {
                 RenderHand(_network.PrivateGame);
@@ -974,6 +978,7 @@ namespace Alzheimer.Client.UI
 
         private void SubmitCommand(GameplayCommandV1 command, bool preserveSelection = false)
         {
+            if (_roomUnavailable) return;
             if (_network == null)
             {
                 _status.text = "Network manager is unavailable.";

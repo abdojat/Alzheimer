@@ -1,4 +1,4 @@
-using Alzheimer.Client.Networking;
+﻿using Alzheimer.Client.Networking;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -15,6 +15,10 @@ namespace Alzheimer.Client.UI
         private InputField _maxPlayers;
         private Text _lobbyText;
         private Button _startButton;
+        private Button _createButton;
+        private Button _joinButton;
+        private Button _leaveButton;
+        private bool _lobbyPending;
         private NetworkManager _network;
 
         public void Initialize(GameObject root)
@@ -35,7 +39,7 @@ namespace Alzheimer.Client.UI
                 UnsubscribeNetworkEvents();
                 _network.StatusChanged += HandleStatus;
                 _network.LobbyChanged += HandleLobby;
-                _network.CommandRejected += HandleStatus;
+                _network.CommandRejected += HandleRejected;
                 _network.RoomClosed += HandleRoomClosed;
                 _network.PublicStateChanged += HandleMatchStarted;
             }
@@ -59,17 +63,22 @@ namespace Alzheimer.Client.UI
             var connect = CreateButton(panel.transform, "Connect", "CONNECT", 32, new Vector2(0.25f, 0.22f), Connect);
             connect.GetComponent<Image>().color = new Color(0.80f, 0.65f, 0.35f);
             connect.GetComponentInChildren<Text>().color = new Color(0.055f, 0.09f, 0.10f);
-            var createRoom = CreateButton(panel.transform, "Create Room", "CREATE ROOM", 28, new Vector2(0.65f, 0.29f), CreateRoom);
+            var createRoom = _createButton = CreateButton(panel.transform, "Create Room", "CREATE ROOM", 28, new Vector2(0.65f, 0.29f), CreateRoom);
             createRoom.GetComponent<RectTransform>().sizeDelta = new Vector2(330f, 90f);
-            var joinRoom = CreateButton(panel.transform, "Join Room", "JOIN ROOM", 28, new Vector2(0.85f, 0.29f), JoinRoom);
+            var joinRoom = _joinButton = CreateButton(panel.transform, "Join Room", "JOIN ROOM", 28, new Vector2(0.85f, 0.29f), JoinRoom);
             joinRoom.GetComponent<RectTransform>().sizeDelta = new Vector2(330f, 90f);
             _startButton = CreateButton(panel.transform, "Start Match", "START MATCH", 32, new Vector2(0.75f, 0.17f), StartMatch);
             _startButton.interactable = false;
 
+            _leaveButton = CreateButton(panel.transform, "Leave Room", "LEAVE ROOM", 24, new Vector2(.25f,.10f), LeaveRoom);
+            _leaveButton.GetComponent<RectTransform>().sizeDelta = new Vector2(700f, 64f);
+            _leaveButton.gameObject.SetActive(false);
             AddCaption(panel.transform, "ROOM CODE · TO JOIN", 0.75f, 0.48f);
             _roomCode = CreateInput(panel.transform, "RoomCode", "Enter room code", 0.75f, 0.41f);
             _lobbyText = CreateText(panel.transform, "Lobby", "", 22);
-            SetAnchored(_lobbyText.rectTransform, new Vector2(0.50f, 0.065f), new Vector2(0.50f, 0.065f), new Vector2(1700f, 90f));
+            SetAnchored(_lobbyText.rectTransform, new Vector2(0.75f, 0.065f), new Vector2(0.75f, 0.065f), new Vector2(850f, 90f));
+            if (_network?.Lobby != null) HandleLobby(_network.Lobby);
+            else RefreshLobbyButtons();
         }
 
         private void OnDisable()
@@ -83,7 +92,7 @@ namespace Alzheimer.Client.UI
                 return;
             _network.StatusChanged -= HandleStatus;
             _network.LobbyChanged -= HandleLobby;
-            _network.CommandRejected -= HandleStatus;
+            _network.CommandRejected -= HandleRejected;
             _network.RoomClosed -= HandleRoomClosed;
             _network.PublicStateChanged -= HandleMatchStarted;
         }
@@ -102,6 +111,8 @@ namespace Alzheimer.Client.UI
             { HandleStatus("Deck count must be 1-4."); return; }
             if (!int.TryParse(_maxPlayers.text, out var capacity) || capacity < 2 || capacity > 10)
             { HandleStatus("Max players must be 2-10."); return; }
+            if (_lobbyPending || _network?.Lobby != null) return;
+            _lobbyPending = true; RefreshLobbyButtons();
             _network?.CreateRoom(_name.text.Trim(), decks, capacity);
         }
 
@@ -110,7 +121,37 @@ namespace Alzheimer.Client.UI
             if (!ValidateName()) return;
             if (string.IsNullOrWhiteSpace(_roomCode.text))
             { HandleStatus("Enter a room code."); return; }
+            if (_lobbyPending || _network?.Lobby != null) return;
+            _lobbyPending = true; RefreshLobbyButtons();
             _network?.JoinRoom(_roomCode.text.Trim(), _name.text.Trim());
+        }
+
+        private void LeaveRoom()
+        {
+            if (_lobbyPending || _network?.Lobby == null) return;
+            _lobbyPending = true;
+            RefreshLobbyButtons();
+            _status.text = "Leaving room?";
+            _network.LeaveRoom();
+        }
+
+        private void RefreshLobbyButtons()
+        {
+            var inRoom = _network?.Lobby != null;
+            if (_createButton != null) _createButton.interactable = !_lobbyPending && !inRoom;
+            if (_joinButton != null) _joinButton.interactable = !_lobbyPending && !inRoom;
+            if (_leaveButton != null)
+            {
+                _leaveButton.gameObject.SetActive(inRoom);
+                _leaveButton.interactable = !_lobbyPending;
+            }
+        }
+
+        private void HandleRejected(string message)
+        {
+            _lobbyPending = false;
+            HandleStatus(message);
+            RefreshLobbyButtons();
         }
 
         private bool ValidateName()
@@ -127,6 +168,17 @@ namespace Alzheimer.Client.UI
 
         private void HandleLobby(Alzheimer.Client.Networking.LobbySnapshotV1 lobby)
         {
+            if (lobby == null)
+            {
+                _lobbyPending = false;
+                _lobbyText.text = "";
+                _roomCode.text = "";
+                _startButton.interactable = false;
+                RefreshLobbyButtons();
+                return;
+            }
+            if (!string.IsNullOrEmpty(lobby.LocalPlayerId)) _lobbyPending = false;
+            RefreshLobbyButtons();
             var names = new System.Collections.Generic.List<string>();
             if (lobby.Players != null)
                 foreach (var player in lobby.Players)
@@ -154,7 +206,12 @@ namespace Alzheimer.Client.UI
         private void HandleMatchStarted(PublicGameViewV1 view)
         {
             if (view != null)
+            {
+                _roomCode.DeactivateInputField();
+                _name.DeactivateInputField();
+                _serverUrl.DeactivateInputField();
                 SceneManager.LoadScene("GameTable");
+            }
         }
 
         private void HandleRoomClosed()

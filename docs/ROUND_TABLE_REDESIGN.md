@@ -79,11 +79,11 @@ framework, sample pack, scene YAML edit or Unity-version change was introduced.
 
 - `dotnet run --project tests/Alzheimer.SmokeTests -c Release`: **1,869 assertions passed**.
 - `dotnet run --project tests/Alzheimer.Server.IntegrationTests -c Release --artifacts-path D:/Users/abdal/Desktop/Alzheimer/builds/roundtable-dotnet`:
-  **217 assertions passed**, including accepted King endpoint metadata and existing serialized privacy checks.
+  **219 assertions passed**, including accepted King endpoint metadata and existing serialized privacy checks.
 - `dotnet build server/Alzheimer.Server -c Release --artifacts-path D:/Users/abdal/Desktop/Alzheimer/builds/roundtable-dotnet`:
   **0 warnings, 0 errors**.
 - Actual Unity **6000.6.10f1 interactive** `-runTests -testPlatform PlayMode`:
-  latest `builds/validation/roundtable-e.xml`, **37 passed, 0 failed, 2 intentional skips**.
+  latest `builds/validation/roundtable-room-fix.xml`, **38 passed, 0 failed, 2 intentional skips**.
   The skipped tests are unset live-server transport and opt-in owner-operated Android round.
 - New coverage includes 2/3/4/6/8/10-player geometry, all local perspectives,
   uniform angular spacing, seat separation/bounds, hands up to 216 positions,
@@ -113,7 +113,18 @@ framework, sample pack, scene YAML edit or Unity-version change was introduced.
   launched. Physical Android **16**, model **2502FRA65G**; landscape main-menu
   screenshot `builds/validation/roundtable-phone-menu.png` inspected. The phone
   displayed "Connected to server". This proves launch/connect display, not a scored round.
-- Redesigned live round: awaiting owner-operated harness launch.
+- Redesigned live attempts reached initial peeks and the Android turn but did not
+  record scoring/XML. The owner closed an Editor attempt; subsequent manual room
+  switching exposed the missing Leave Room control. No full-round pass is claimed.
+- Acceptance regression fix: MainMenu now has Leave Room and pending/membership
+  gating. Leave acknowledgement and RoomClosed clear public/private snapshots,
+  player ID and sequences. Room epochs drop retired invocation responses;
+  broadcast projections must include the current local player. The server's
+  existing rule to reject joining while still in a lobby is preserved.
+- New tests: Unity room cleanup/menu state passed in the full 38/0/2 suite; .NET
+  integration 219 assertions includes same-connection leave/join and empty-lobby
+  removal. Two untracked InitTestScene artifacts from interrupted runs were
+  removed; no tracked scene or GUID was deleted. Updated APK rebuild pending.
 
 Automatic approval review rejected the tool launch that set the live-test server
 environment variable (stated reason: "blocked by policy"). Standard Editor tests

@@ -27,6 +27,8 @@ namespace Alzheimer.Client.Networking
         public event Action<PublicGameViewV1> PublicStateChanged;
         public event Action<GamePublicUpdateV1> PublicTransitionReceived;
         private long _motionSequence;
+        private int _roomEpoch;
+        private string _retiredRoomCode;
         public event Action<PlayerGameViewV1> PrivateStateChanged;
         public event Action<Guid> CommandAccepted;
         public event Action<string> CommandRejected;
@@ -303,6 +305,8 @@ namespace Alzheimer.Client.Networking
 
         private void ClearSessionState()
         {
+            _roomEpoch++;
+            if (Lobby != null) _retiredRoomCode = Lobby.Code;
             Lobby = null;
             PublicGame = null;
             PrivateGame = null;
@@ -338,6 +342,7 @@ namespace Alzheimer.Client.Networking
 
                 RunOnMainThread(() =>
                 {
+                    _retiredRoomCode = null;
                     Lobby = lobby;
                     LocalPlayerId = lobby.LocalPlayerId;
                     LobbyChanged?.Invoke(lobby);
@@ -352,11 +357,18 @@ namespace Alzheimer.Client.Networking
         private async Task InvokeVoidAsync(string target, object[] arguments)
         {
             var generation = Volatile.Read(ref _generation);
+            var leavingRoomCode = Lobby?.Code;
             try
             {
                 await InvokeAsync<JToken>(target, arguments).ConfigureAwait(false);
                 if (target == "LeaveRoom")
-                    RunOnMainThread(() => { Lobby = null; LocalPlayerId = null; }, generation);
+                    RunOnMainThread(() =>
+                    {
+                        if (Lobby != null && Lobby.Code != leavingRoomCode) return;
+                        ClearSessionState();
+                        LobbyChanged?.Invoke(null);
+                        StatusChanged?.Invoke("Left room. Create or join another table.");
+                    }, generation);
             }
             catch (Exception exception)
             {
@@ -372,6 +384,7 @@ namespace Alzheimer.Client.Networking
         private async Task InvokeStartMatchAsync()
         {
             var generation = Volatile.Read(ref _generation);
+            var roomEpoch = _roomEpoch;
             try
             {
                 var response = await InvokeAsync<StartMatchResponseV1>("StartMatchV1", Array.Empty<object>())
@@ -381,6 +394,7 @@ namespace Alzheimer.Client.Networking
 
                 RunOnMainThread(() =>
                 {
+                    if (roomEpoch != _roomEpoch) return;
                     if (!response.Accepted)
                     {
                         CommandRejected?.Invoke(response.ErrorCode ?? "StartMatchRejected");
@@ -412,6 +426,7 @@ namespace Alzheimer.Client.Networking
         private async Task InvokeCommandAsync(GameplayCommandV1 command)
         {
             var generation = Volatile.Read(ref _generation);
+            var roomEpoch = _roomEpoch;
             try
             {
                 var response = await InvokeAsync<GameCommandResponseV1>(
@@ -422,6 +437,7 @@ namespace Alzheimer.Client.Networking
 
                 RunOnMainThread(() =>
                 {
+                    if (roomEpoch != _roomEpoch) return;
                     if (!response.Accepted)
                     {
                         CommandRejected?.Invoke(response.ErrorCode ?? "CommandRejected");
@@ -688,6 +704,7 @@ namespace Alzheimer.Client.Networking
 
                 RunOnMainThread(() =>
                 {
+                    if (lobby.Code == _retiredRoomCode) return;
                     if (!string.IsNullOrEmpty(LocalPlayerId))
                         lobby.LocalPlayerId = LocalPlayerId;
                     Lobby = lobby;
@@ -696,21 +713,27 @@ namespace Alzheimer.Client.Networking
             }
             else if (target == "RoomClosed")
             {
-                RunOnMainThread(() => RoomClosed?.Invoke(), generation);
+                RunOnMainThread(HandleServerRoomClosed, generation);
             }
             else if (target == "MatchStartedV1" || target == "GameStateUpdatedV1")
             {
                 var update = arguments[0].ToObject<GamePublicUpdateV1>();
                 if (update == null || update.View == null)
                     throw new InvalidOperationException("Server sent an invalid public game update.");
-                RunOnMainThread(() => ApplyPublicTransition(update), generation);
+                RunOnMainThread(() =>
+                {
+                    if (BelongsToLocalRoom(update.View)) ApplyPublicTransition(update);
+                }, generation);
             }
             else if (target == "GamePrivateStateUpdatedV1")
             {
                 var update = arguments[0].ToObject<GamePrivateUpdateV1>();
                 if (update == null || update.View == null)
                     throw new InvalidOperationException("Server sent an invalid private game update.");
-                RunOnMainThread(() => ApplyPrivateState(update.Sequence, update.View), generation);
+                RunOnMainThread(() =>
+                {
+                    if (BelongsToLocalRoom(update.View.Public)) ApplyPrivateState(update.Sequence, update.View);
+                }, generation);
             }
         }
 
@@ -764,6 +787,19 @@ namespace Alzheimer.Client.Networking
 
             foreach (var source in pending)
                 source.TrySetCanceled();
+        }
+
+        private bool BelongsToLocalRoom(PublicGameViewV1 view)
+        {
+            return !string.IsNullOrEmpty(LocalPlayerId) && view?.Players != null
+                && Array.Exists(view.Players, player => player.PlayerId == LocalPlayerId);
+        }
+
+        private void HandleServerRoomClosed()
+        {
+            ClearSessionState();
+            LobbyChanged?.Invoke(null);
+            RoomClosed?.Invoke();
         }
 
         private void ApplyPublicTransition(GamePublicUpdateV1 update)
