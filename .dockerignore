@@ -1,0 +1,15 @@
+
+.git
+.vs
+.vscode
+client
+tests
+unity
+builds
+**/bin
+**/obj
+**/Library
+**/Temp
+**/Logs
+*.apk
+*.aab
