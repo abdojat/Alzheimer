@@ -1,6 +1,6 @@
 # Alzheimer — implementation roadmap and verified status
 
-**Status updated:** 2026-12-03 on `feat/p3b2-ui-completion`. Earlier P3B-1 Unity/Android checks remain historical evidence only. P3B-2 gameplay UI source is implemented and .NET/generated-C# checks pass; current Unity Editor/Play Mode, Android, and two-Unity-client validation remain outstanding.
+**Status updated:** 2026-12-03 on `feat/p3b2-live-multiplayer-validation`. Unity Editor/Play Mode, actual single-client SignalR connectivity, Android build/install/launch and one Editor-host/Android-guest scored LAN round are verified. The owner confirmed the landscape/card presentation on the phone and requested fewer taps. That follow-up has passing automated regression coverage; latest phone UX confirmation, live special-ability/reaction edge cases and final usability acceptance remain outstanding. See [the current evidence](P3B2_VALIDATION.md). P4 has not started.
 
 ## Already present (by code inspection)
 
@@ -97,7 +97,7 @@
 4. [x] Preserve P3A disconnect behavior: active-match disconnection abandons the room. No reconnect support is added.
 5. [x] Add and run Unity tests for numeric protocol serialization, frame splitting, duplicate completion, pending-call cleanup, main-thread dispatch, stale sequences, temporary reveals, action layout, and repeated-scene subscription bounds. All 12 passed on 2026-11-26.
 6. [x] Resolve `com.unity.nuget.newtonsoft-json` using Unity Package Manager and record it in generated `packages-lock.json`.
-7. [~] Editor compilation, Play Mode tests, Android ARM64 IL2CPP build, and one-device launch are verified. Two actual Unity clients against the LAN server remain unverified, so P3B-1 acceptance is not complete.
+7. [~] Editor compilation, Play Mode tests, Android ARM64 IL2CPP build/install/launch and one Editor/Android normal scored LAN round are verified. Full live special-ability/reaction/privacy acceptance remains open.
 
 ### P3B-2 progress — Unity mobile gameplay interface (2026-12-03)
 
@@ -106,8 +106,12 @@
 - [x] Render Jack/Queen own-card selection and King own/opponent positions, temporary private reveals, authoritative ability/reaction countdowns, current player counts/penalties, and final-turn queues.
 - [x] Render authorized completed-round hands, caller, reason, base/adjusted/cumulative scores, and match winner IDs; retain the result through the next-round projection.
 - [x] Add UI/protocol regression tests for throw payloads, Queen ranks, Done/deadline locking, J/Q/K selection, ability timeout display, result visibility/ties, pending-command locking, ten-card scrolling, and ten-player/penalty display.
-- [ ] Run the current Play Mode suite in Unity 6000.6.10f1 and exercise repeated navigation, portrait/safe-area layout, and touch interaction.
-- [ ] Validate an Editor-host + Android-guest LAN match through scoring, including private-card disclosure checks. P3B-2 remains incomplete until two actual Unity clients finish a full round.
+- [x] Run the 21 existing Play Mode tests in Unity 6000.6.10f1, including repeated scene navigation and the live single-client transport test (2026-12-03; actual XML captured).
+- [ ] Complete physical portrait/safe-area and touch-interaction acceptance.
+- [x] Complete one Editor-host + owner-operated Android-guest LAN round through voluntary call, final turn, scoring and round reset (2026-12-03; harness 1/1 passed, phone score screenshot matched).
+- [ ] Complete live J/Q/K, reaction-throw/penalty/depletion/automatic-call cases and exhaustive private-card disclosure checks. One normal LAN round does not establish this coverage.
+- [x] Owner confirmed the landscape layout/card styling on the phone ("worked like a charm"); further UX work was requested.
+- [ ] Confirm the subsequent fewer-taps draw/resolution flow on the phone. Automated regression is passing.
 
 Validation recorded for the preceding DTO-only change on 2026-12-02:
 
@@ -145,8 +149,8 @@ Manual LAN follow-up:
 
 - `SceneBootstrap.cs` deduplicates runtime UI/EventSystem and uses `InputSystemUIInputModule`; its Play Mode coverage passes.
 - `manifest.json` and the generated package lock declare `com.unity.inputsystem` and `com.unity.nuget.newtonsoft-json`.
-- `NetworkManager` had historical Editor/Android IL2CPP validation during P3B-1; the current P3B-2 changes have not been built in the Unity Editor or Android.
-- MainMenu Create/Join/Leave/Start and the basic server-backed GameTable controls are source-implemented; Play Mode and two-client UI behavior are unverified.
+- `NetworkManager` has current passing live single-client Unity transport coverage; the latest P3B-2 source compiled in Editor and built to an ARM64 IL2CPP APK.
+- MainMenu Create/Join/Start and normal GameTable play were exercised with an Editor host and owner-operated Android guest through one scored LAN round. Full live edge-case coverage remains pending.
 - `GameTableScreen` keeps hand values hidden by default and offers temporary reveals using only the local private projection; temporary reveal behavior is covered by passing Play Mode tests.
 - Android now requests Internet permission. Generated Gradle manifests enable cleartext only for development builds; release builds leave it disabled. HTTPS/WSS is required for release deployments.
 - `.github/workflows/dotnet.yml` now restores/builds the .NET projects and runs both the core smoke suite and SignalR integration executable on pushes and pull requests targeting `main`; it intentionally has no Unity or Android build.
@@ -171,6 +175,23 @@ Manual LAN follow-up:
 - Live server connection, touch interaction, and two-client gameplay remain unverified.
 
 ## Update policy
+
+Latest P3B-2 validation follow-up (2026-12-03): actual interactive Unity Test Runner
+results for the fewer-taps landscape UI now show 23 passed, zero failed and one intentional skip for
+the manual-device harness, including a passing live single-client test. This supersedes the current-source unverified Editor/test
+statements above. Fixed deferred hand-card deactivation and test assertions that
+selected retired UI or confused JSON null with a missing token. Batch headless
+licensing failed; the Personal license works in interactive mode. See
+[P3B2_VALIDATION.md](P3B2_VALIDATION.md) for final evidence and remaining acceptance
+steps. A fresh development ARM64 IL2CPP APK built, installed and launched on
+2502FRA65G. ADB touch injection is denied by the phone; manual gameplay remains
+required. The opt-in Editor/Android round harness passed separately (1/1) with
+owner-operated phone input: host 29→58, guest caller 17→17, then round 2 reset.
+The owner requested landscape and traditional card artwork after confirming that
+flow worked. Current presentation uses a 1920x1080 canvas, side-by-side table/actions,
+rounded rank/suit faces and opaque patterned backs. Full live special-ability,
+reaction-edge-case, privacy and final usability acceptance remain pending. P4 has
+not started.
 
 When completing a milestone, link its commit/PR, add the validation command/results and keep unchecked items unchecked until verified. Rules remain authoritative in `docs/Alzheimer_Card_Game_Rules_v1.1.md` unless the owner explicitly approves a new version.
 

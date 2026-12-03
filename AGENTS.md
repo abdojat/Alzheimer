@@ -12,9 +12,9 @@ This file applies to the **entire repository**. Read it before changing code. Do
 ## Repository map
 
 - `core/Alzheimer.Core/`: pure .NET 10 rules engine with deterministic setup and private peeks, J/Q/K abilities, rank-only reactions, executable final turns, round scoring, draw-exhaustion handling, and match progression through cumulative score 100.
-- `server/Alzheimer.Server/`: ASP.NET Core 10 / SignalR authoritative multiplayer server; in-memory rooms with one core engine per active match, versioned commands, serialized actions, private/public projections, and server-controlled deadlines. Unity is not connected.
+- `server/Alzheimer.Server/`: ASP.NET Core 10 / SignalR authoritative multiplayer server; in-memory rooms with one core engine per active match, versioned commands, serialized actions, private/public projections, and server-controlled deadlines. Unity connectivity and one Editor/Android scored LAN round are verified; see the validation record for remaining live cases.
 - `tests/Alzheimer.SmokeTests/`: executable basic checks. Existing tests do **not** prove gameplay is finished.
-- `client/Alzheimer.Client/`: Unity 6 editor project for an Android portrait client, uGUI prototype and Android build script.
+- `client/Alzheimer.Client/`: Unity 6 editor project for an Android landscape client (owner decision 2026-12-03), uGUI presentation and Android build script.
 - `unity/StarterCardTable.cs`: older reference demo; do not duplicate it into the client unless justified.
 - `docs/`: authoritative rulebook and implementation roadmap.
 

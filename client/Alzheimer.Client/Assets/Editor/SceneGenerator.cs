@@ -97,11 +97,7 @@ namespace Alzheimer.Client.Editor
                 "com.yourstudio.alzheimer");
             PlayerSettings.productName = "Alzheimer";
             PlayerSettings.companyName = "Alzheimer";
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
-            PlayerSettings.allowedAutorotateToPortrait = true;
-            PlayerSettings.allowedAutorotateToPortraitUpsideDown = true;
-            PlayerSettings.allowedAutorotateToLandscapeLeft = false;
-            PlayerSettings.allowedAutorotateToLandscapeRight = false;
+            BuildAndroid.ConfigureLandscapeOrientation();
             PlayerSettings.SetScriptingBackend(
                 NamedBuildTarget.Android,
                 ScriptingImplementation.IL2CPP);

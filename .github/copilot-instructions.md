@@ -2,6 +2,13 @@
 
 Before any change, read `AGENTS.md`, `docs/Alzheimer_Card_Game_Rules_v1.1.md` for rules work, and `docs/DEVELOPMENT_ROADMAP.md`.
 
+Latest P3B-2 verification is recorded in `docs/P3B2_VALIDATION.md`: landscape
+Unity Play Mode has 23 passes, zero failures and one intentional manual-device skip,
+including a passing live single-client test. One owner-operated Android/Editor LAN
+round passed separately before the landscape refresh. Historical unverified Editor
+statements below are superseded by this evidence; live ability/reaction edge cases
+and final phone usability remain separate acceptance requirements.
+
 **Project:** Custom Alzheimer multiplayer card game, Android-first. Unity 6 client, pure .NET 10 C# core, ASP.NET Core 10 + SignalR authoritative gameplay server. P3A is server-authoritative; P3B-1 Unity networking/lobby/basic gameplay source is present but is not yet verified in the Unity Editor, on Android IL2CPP, or with two Unity clients.
 
 - Preserve the custom rules exactly. Never infer game behavior from other card games. Reaction matching is **rank only**; Queen has a persistent two-rank exception.

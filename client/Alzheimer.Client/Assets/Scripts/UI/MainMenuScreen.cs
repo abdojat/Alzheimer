@@ -19,9 +19,15 @@ namespace Alzheimer.Client.UI
 
         public void Initialize(GameObject root)
         {
-            var panel = CreatePanel(root.transform, "Background", new Color(0.035f, 0.055f, 0.09f));
-            var title = CreateText(panel.transform, "Title", "ALZHEIMER", 84);
-            SetAnchored(title.rectTransform, new Vector2(0.5f, 0.78f), new Vector2(0.5f, 0.78f), new Vector2(850f, 150f));
+            var panel = CreatePanel(root.transform, "Background", new Color(0.035f, 0.085f, 0.09f));
+            var title = CreateText(panel.transform, "Title", "ALZHEIMER", 76);
+            title.fontStyle = FontStyle.Bold;
+            title.color = new Color(0.89f, 0.77f, 0.48f);
+            SetAnchored(title.rectTransform, new Vector2(0.25f, 0.84f), new Vector2(0.25f, 0.84f), new Vector2(850f, 110f));
+            var subtitle = CreateText(panel.transform, "Subtitle", "Keep your cards close. Remember what matters.", 28);
+            SetAnchored(subtitle.rectTransform, new Vector2(0.25f, 0.74f), new Vector2(0.25f, 0.74f), new Vector2(850f, 60f));
+            var heading = CreateText(panel.transform, "RoomHeading", "YOUR TABLE", 42);
+            SetAnchored(heading.rectTransform, new Vector2(0.75f, 0.86f), new Vector2(0.75f, 0.86f), new Vector2(800f, 70f));
 
             _network = Object.FindAnyObjectByType<NetworkManager>();
             if (_network != null)
@@ -34,29 +40,36 @@ namespace Alzheimer.Client.UI
                 _network.PublicStateChanged += HandleMatchStarted;
             }
 
-            _status = CreateText(panel.transform, "Status", "Configure a server, name and room.", 28);
-            SetAnchored(_status.rectTransform, new Vector2(0.5f, 0.66f), new Vector2(0.5f, 0.66f), new Vector2(850f, 80f));
+            _status = CreateText(panel.transform, "Status", "Connect, then create a table or join a friend.", 26);
+            SetAnchored(_status.rectTransform, new Vector2(0.75f, 0.76f), new Vector2(0.75f, 0.76f), new Vector2(800f, 90f));
 
-            _serverUrl = CreateInput(panel.transform, "ServerURL", "Server URL", 0.5f, 0.58f);
+            AddCaption(panel.transform, "SERVER ADDRESS", 0.25f, 0.64f);
+            _serverUrl = CreateInput(panel.transform, "ServerURL", "Server URL", 0.25f, 0.57f);
             _serverUrl.text = PlayerPrefs.GetString("Alzheimer.ServerUrl", "http://192.168.1.10:5050");
-            _name = CreateInput(panel.transform, "DisplayName", "Display name", 0.5f, 0.50f);
+            AddCaption(panel.transform, "YOUR NAME", 0.25f, 0.46f);
+            _name = CreateInput(panel.transform, "DisplayName", "Display name", 0.25f, 0.39f);
             _name.text = PlayerPrefs.GetString("Alzheimer.PlayerName", "Player");
-            _deckCount = CreateInput(panel.transform, "DeckCount", "Deck count (1-4)", 0.30f, 0.42f);
+            AddCaption(panel.transform, "DECKS · 1–4", 0.65f, 0.65f);
+            _deckCount = CreateInput(panel.transform, "DeckCount", "Deck count (1-4)", 0.65f, 0.58f);
             _deckCount.text = "1";
-            _maxPlayers = CreateInput(panel.transform, "MaxPlayers", "Max players (2-10)", 0.70f, 0.42f);
+            AddCaption(panel.transform, "SEATS · 2–10", 0.85f, 0.65f);
+            _maxPlayers = CreateInput(panel.transform, "MaxPlayers", "Max players (2-10)", 0.85f, 0.58f);
             _maxPlayers.text = "4";
 
-            CreateButton(panel.transform, "Connect", "CONNECT", 40, new Vector2(0.5f, 0.34f), Connect);
-            var createRoom = CreateButton(panel.transform, "Create Room", "CREATE ROOM", 40, new Vector2(0.30f, 0.26f), CreateRoom);
-            createRoom.GetComponent<RectTransform>().sizeDelta = new Vector2(420f, 112f);
-            var joinRoom = CreateButton(panel.transform, "Join Room", "JOIN ROOM", 40, new Vector2(0.70f, 0.26f), JoinRoom);
-            joinRoom.GetComponent<RectTransform>().sizeDelta = new Vector2(420f, 112f);
-            _startButton = CreateButton(panel.transform, "Start Match", "START MATCH", 40, new Vector2(0.5f, 0.105f), StartMatch);
+            var connect = CreateButton(panel.transform, "Connect", "CONNECT", 32, new Vector2(0.25f, 0.22f), Connect);
+            connect.GetComponent<Image>().color = new Color(0.80f, 0.65f, 0.35f);
+            connect.GetComponentInChildren<Text>().color = new Color(0.055f, 0.09f, 0.10f);
+            var createRoom = CreateButton(panel.transform, "Create Room", "CREATE ROOM", 28, new Vector2(0.65f, 0.29f), CreateRoom);
+            createRoom.GetComponent<RectTransform>().sizeDelta = new Vector2(330f, 90f);
+            var joinRoom = CreateButton(panel.transform, "Join Room", "JOIN ROOM", 28, new Vector2(0.85f, 0.29f), JoinRoom);
+            joinRoom.GetComponent<RectTransform>().sizeDelta = new Vector2(330f, 90f);
+            _startButton = CreateButton(panel.transform, "Start Match", "START MATCH", 32, new Vector2(0.75f, 0.17f), StartMatch);
             _startButton.interactable = false;
 
-            _roomCode = CreateInput(panel.transform, "RoomCode", "Room code", 0.5f, 0.20f);
-            _lobbyText = CreateText(panel.transform, "Lobby", "", 26);
-            SetAnchored(_lobbyText.rectTransform, new Vector2(0.5f, 0.025f), new Vector2(0.5f, 0.025f), new Vector2(930f, 70f));
+            AddCaption(panel.transform, "ROOM CODE · TO JOIN", 0.75f, 0.48f);
+            _roomCode = CreateInput(panel.transform, "RoomCode", "Enter room code", 0.75f, 0.41f);
+            _lobbyText = CreateText(panel.transform, "Lobby", "", 22);
+            SetAnchored(_lobbyText.rectTransform, new Vector2(0.50f, 0.065f), new Vector2(0.50f, 0.065f), new Vector2(1700f, 90f));
         }
 
         private void OnDisable()
@@ -163,9 +176,9 @@ namespace Alzheimer.Client.UI
             go.transform.SetParent(parent, false);
             var rect = go.AddComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = new Vector2(x, y);
-            rect.sizeDelta = new Vector2(x == 0.5f ? 700f : 330f, 86f);
+            rect.sizeDelta = new Vector2(name == "DeckCount" || name == "MaxPlayers" ? 330f : 700f, 86f);
             var image = go.AddComponent<Image>();
-            image.color = new Color(0.96f, 0.96f, 0.96f);
+            image.color = new Color(0.11f, 0.19f, 0.21f);
             var input = go.AddComponent<InputField>();
             input.targetGraphic = image;
 
@@ -180,7 +193,7 @@ namespace Alzheimer.Client.UI
             text.text = "";
             text.font = GetFont();
             text.fontSize = 34;
-            text.color = Color.black;
+            text.color = new Color(0.96f, 0.96f, 0.92f);
             text.alignment = TextAnchor.MiddleLeft;
 
             var placeholderObject = new GameObject("Placeholder");
@@ -194,7 +207,7 @@ namespace Alzheimer.Client.UI
             placeholderText.text = placeholder;
             placeholderText.font = GetFont();
             placeholderText.fontSize = 30;
-            placeholderText.color = new Color(0.35f, 0.35f, 0.35f);
+            placeholderText.color = new Color(0.63f, 0.73f, 0.74f);
 
             input.textComponent = text;
             input.placeholder = placeholderText;
@@ -237,9 +250,9 @@ namespace Alzheimer.Client.UI
             go.transform.SetParent(parent, false);
             var rect = go.AddComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = anchor;
-            rect.sizeDelta = new Vector2(700f, 132f);
+            rect.sizeDelta = new Vector2(700f, 90f);
             var image = go.AddComponent<Image>();
-            image.color = new Color(0.16f, 0.38f, 0.58f);
+            image.color = new Color(0.12f, 0.25f, 0.28f);
             var button = go.AddComponent<Button>();
             button.onClick.AddListener(action);
             button.targetGraphic = image;
@@ -251,6 +264,13 @@ namespace Alzheimer.Client.UI
             textRect.offsetMin = Vector2.zero;
             textRect.offsetMax = Vector2.zero;
             return button;
+        }
+
+        private static void AddCaption(Transform parent, string label, float x, float y)
+        {
+            var text = CreateText(parent, label, label, 22);
+            text.color = new Color(0.68f, 0.79f, 0.78f);
+            SetAnchored(text.rectTransform, new Vector2(x, y), new Vector2(x, y), new Vector2(700f, 40f));
         }
 
         private static void SetAnchored(RectTransform rect, Vector2 anchorMin, Vector2 anchorMax, Vector2 size)

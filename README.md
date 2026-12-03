@@ -7,9 +7,28 @@ A starter implementation for the customized Alzheimer multiplayer card game. Inc
 - A no-NuGet-dependency smoke test console app covering utility, rules, regression, privacy, and deterministic full-match scenarios.
 - An ASP.NET Core 10 + SignalR authoritative multiplayer server with per-room game engines, versioned gameplay commands, private/public projections, serialized actions, and server-controlled deadlines.
 - A Unity 6 Android client with P3B-1 SignalR JSON/WebSocket, lobby, and basic gameplay source. Earlier Editor/Play Mode and single-device Android checks are recorded in the roadmap; they do not validate the current P3B-2 UI changes.
-- P3B-2 now has source for reaction throws and Queen matching targets, J/Q/K selection, authoritative ability/reaction countdowns, final-turn queues, and authorized round results. .NET and generated Unity C# builds pass; current Unity Editor/Play Mode, Android, and real two-Unity-client validation remain outstanding.
+- P3B-2 implements reaction throws, Queen matching targets, J/Q/K selection, authoritative countdowns, final-turn queues and round results. Editor/Play Mode, Android and one real two-client round have verification evidence below; full live edge-case acceptance remains open.
+
+Latest evidence (2026-12-03): Unity Play Mode and live single-client networking
+passed; a fresh development APK installed/launched, and the owner-operated phone
+and Editor host completed a scored LAN round. The owner subsequently requested
+landscape play and traditional card faces; final presentation/device evidence and
+remaining live edge cases are tracked in [the validation record](docs/P3B2_VALIDATION.md).
 
 ## Requirements
+
+P3B-2 validation follow-up (2026-12-03): current landscape Unity 6000.6.10f1
+interactive Test Runner discovered 24 tests: 23 passed, zero failed and one
+intentional skip for the opt-in manual-device round harness. The live single-client
+SignalR test passed. The device harness passed separately (1/1) with an Editor host
+and owner-operated Android guest before the landscape refresh. Batch mode failed
+its headless licensing check despite a working interactive Personal license.
+ADB touch injection is blocked, so phone gameplay requires manual operation.
+New draws now reveal privately for five seconds automatically, with resolution
+actions first and optional re-reveal controls below them. Repeated snapshots do
+not extend the reveal; keeping a card still requires selecting its hand slot.
+See [the validation record](docs/P3B2_VALIDATION.md)
+for fixes, exact commands, Android results and pending two-client acceptance.
 
 - Unity Hub + Unity **6000.6.10f1** (Unity 6.6), with Android Build Support, Android SDK & NDK Tools, and OpenJDK selected.
 - .NET **10 SDK** and a C# editor (VS Code with C# Dev Kit, Visual Studio, or Rider).
@@ -188,10 +207,10 @@ The generated Unity project is at `client/Alzheimer.Client`.
 1. Open Unity Hub and choose **Open** -> `D:\Users\abdal\Desktop\Alzheimer\client\Alzheimer.Client`.
 2. Use Unity **6000.6.10f1**. Let Package Manager restore packages.
 3. Open `Assets/Scenes/MainMenu.unity` and press **Play**.
-4. Use `PLAY` to open the `Assets/Scenes/GameTable.unity` client.
-5. Connect to the server, create or join a room, and use the server-backed table controls. Historical P3B-1 compilation and one-device launch are recorded above; the current P3B-2 changes still need Unity Editor/Play Mode, Android, and real two-client validation.
+4. Enter the server address and your name, choose **CONNECT**, then create a room or join with its code.
+5. Once two players are present, the host chooses **START MATCH**; both clients enter GameTable automatically. Select two hand cards and confirm the initial peek. During a turn, **DRAW CARD** automatically shows the private draw for five seconds; discard it, keep it in a selected hand slot, or activate an available ability. Then choose **END TURN** or **CALL ALZHEIMER**. See the validation record for checks already completed and live cases still pending.
 
-The generated UI uses uGUI, a 1080×1920 Scale With Screen Size canvas, safe-area handling, and portrait layout. Gameplay action buttons use a touch-scrollable vertical layout; hand cards remain face down except during short authorized reveals. The starter script remains outside the Unity project for reference; the runtime UI is implemented in `Assets/Scripts/UI/`.
+The UI uses uGUI, a 1920×1080 Scale With Screen Size canvas, safe-area handling, and landscape layout (owner decision 2026-12-03). The table and hand occupy the left side, with actions on the right. Cards have rounded ivory faces, red/black suit symbols, corner ranks, number pips and patterned opaque backs. Hand identities remain hidden except during short authorized reveals. The starter script remains outside the Unity project for reference; the runtime UI is implemented in `Assets/Scripts/UI/`.
 
 ## Android build
 
@@ -211,6 +230,9 @@ If the Unity executable is not auto-detected:
 ```powershell
 .\build-android.ps1 -UnityExe "C:\Program Files\Unity\Hub\Editor\6000.6.10f1\Editor\Unity.exe"
 ```
+
+If batch startup fails its headless entitlement check while the interactive Editor
+accepts your Personal license, append `-Interactive` to use that license path.
 
 The development IL2CPP/ARM64 APK is written to `D:\Users\abdal\Desktop\Alzheimer\builds\android\Alzheimer.apk`.
 
