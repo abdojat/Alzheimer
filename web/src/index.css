@@ -1201,12 +1201,14 @@ html[data-reduced-motion="true"] *::after {
 }
 .hand-cards,
 .long-hand,
-.mobile-hand .hand-cards {
-    flex-wrap: wrap;
-    overflow: visible;
-    justify-content: center;
+.mobile-hand .hand-cards,
+.result-hand .hand-cards {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: safe center;
     gap: 10px;
 }
 .hand-cards .playing-card {
     flex-shrink: 0;
+    touch-action: pan-x;
 }

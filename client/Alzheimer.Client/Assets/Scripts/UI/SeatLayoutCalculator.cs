@@ -42,11 +42,10 @@ namespace Alzheimer.Client.UI
         public static Rect CardRect(int index, int count, Vector2 space)
         {
             if (index < 0 || index >= count) throw new ArgumentOutOfRangeException(nameof(index));
-            const float gap = 10f;
-            var visibleCount = Mathf.Min(count, 4);
+            var gap = Mathf.Min(10f, space.x / (count * 2f));
             var width = Mathf.Min(space.y * 0.70f,
-                Mathf.Max(1f, space.x - gap * (visibleCount - 1)) / visibleCount);
-            var step = count <= 1 ? 0f : Mathf.Min(width + gap, (space.x - width) / (count - 1));
+                (space.x - gap * (count - 1)) / count);
+            var step = width + gap;
             return new Rect(-((count - 1) * step + width) / 2f + index * step,
                 -width / 1.4f, width, width / 0.7f);
         }

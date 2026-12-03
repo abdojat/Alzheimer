@@ -467,6 +467,35 @@ namespace Alzheimer.Client.Tests
         }
 
         [Test]
+        public void LongRevealedHandUsesOneHorizontallyScrollableRow()
+        {
+            var root = new GameObject("ResultsHandTest", typeof(RectTransform));
+            try
+            {
+                var cards = new CardViewV1[12];
+                for (var i = 0; i < cards.Length; i++)
+                    cards[i] = new CardViewV1 { Rank = CardRankV1.Four, Suit = CardSuitV1.Hearts };
+                RoundResultsPanel.AddHand(root.transform, "Host", cards, _ => "4H");
+                var rows = root.GetComponentsInChildren<HorizontalLayoutGroup>();
+                Assert.That(rows.Length, Is.EqualTo(1));
+                Assert.That(rows[0].transform.childCount, Is.EqualTo(12));
+                var scroll = root.GetComponentInChildren<ScrollRect>();
+                Assert.That(scroll.horizontal, Is.True);
+                Assert.That(scroll.vertical, Is.False);
+                Assert.That(scroll.content, Is.EqualTo(rows[0].transform));
+                LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);
+                for (var i = 1; i < cards.Length; i++)
+                {
+                    var previous = (RectTransform)scroll.content.GetChild(i - 1);
+                    var current = (RectTransform)scroll.content.GetChild(i);
+                    Assert.That(current.anchoredPosition.y, Is.EqualTo(previous.anchoredPosition.y));
+                    Assert.That(current.anchoredPosition.x - previous.anchoredPosition.x, Is.GreaterThanOrEqualTo(previous.rect.width));
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        [Test]
         public void CompletedRoundPresentationSurvivesNewRoundAndShowsTiedWinners()
         {
             var manager = GetNetworkManager(out var created);

@@ -196,7 +196,7 @@ namespace Alzheimer.Client.Tests
                 Assert.That(rect.xMax, Is.LessThanOrEqualTo(size.x / 2f + .001f));
                 Assert.That(rect.height, Is.LessThanOrEqualTo(size.y + .001f));
                 Assert.That(rect.x, Is.GreaterThan(previous));
-                previous = rect.x;
+                previous = rect.xMax;
             }
         }
 

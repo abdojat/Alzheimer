@@ -1,5 +1,41 @@
 import { test, expect } from "@playwright/test";
 import { HubConnectionBuilder } from "@microsoft/signalr";
+test("hands stay side by side on desktop and mobile, including long hands", async ({ page }) => {
+    await page.goto("/en");
+    for (const viewport of [{ width: 1280, height: 800 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
+        await page.setViewportSize(viewport);
+        for (const context of ["player-seat local", "mobile-hand", "result-hand", "expanded-hand"]) {
+            await page.evaluate((context) => {
+                document.querySelector("#layout-fixture")?.remove();
+                const wrapper = document.createElement("div");
+                wrapper.id = "layout-fixture";
+                wrapper.className = context;
+                wrapper.style.cssText = "position:fixed;left:0;top:0;width:280px;max-width:100%;transform:none;display:block";
+                const hand = document.createElement("div");
+                hand.className = "hand-cards long-hand";
+                hand.dir = "ltr";
+                for (let i = 0; i < 12; i++) {
+                    const card = document.createElement("button");
+                    card.className = "playing-card back";
+                    hand.append(card);
+                }
+                wrapper.append(hand);
+                document.body.append(wrapper);
+            }, context);
+            const geometry = await page.locator("#layout-fixture .hand-cards").evaluate((hand) => {
+                const boxes = Array.from(hand.children, card => card.getBoundingClientRect());
+                hand.scrollLeft = hand.scrollWidth;
+                const last = hand.lastElementChild!.getBoundingClientRect();
+                return {
+                    singleRow: boxes.every(box => Math.abs(box.top - boxes[0].top) < 1),
+                    separated: boxes.every((box, i) => i === 0 || box.left >= boxes[i - 1].right),
+                    lastReachable: last.right <= hand.getBoundingClientRect().right + 1,
+                };
+            });
+            expect(geometry).toEqual({ singleRow: true, separated: true, lastReachable: true });
+        }
+    }
+});
 test("real rooms render every seat and hand for 2–10 players", async ({
     page,
 }) => {

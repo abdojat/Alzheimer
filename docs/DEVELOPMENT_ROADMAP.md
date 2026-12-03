@@ -1,5 +1,23 @@
 # Alzheimer — implementation roadmap and verified status
 
+## Side-by-side hands - 2026-12-03
+
+Browser hands now remain in a single row in seats, mobile hand panels, King
+target dialogs and results. Overflow scrolls horizontally with gaps between
+cards. Android opponent hands scale to keep cards separated, and results use
+one horizontally scrollable row per player instead of groups of six.
+
+Executed validation: `dotnet run --project tests/Alzheimer.SmokeTests` passed
+1,869 assertions. Unity 6000.6.10f1 batch Play Mode checks passed 49 tests,
+zero failed, two opt-in skips; results: `builds/side-by-side-tests.xml`.
+Command: `Unity.exe -batchmode -nographics -projectPath client/Alzheimer.Client
+-runTests -testPlatform PlayMode -testResults builds/side-by-side-tests.xml
+-logFile builds/side-by-side-unity.log` (absolute paths used when executed).
+The new Chromium layout regression passed at 1280x800, 844x390 and 390x844,
+including 12-card hands. `cd web; npx playwright test e2e/layout.spec.ts
+e2e/abilities.spec.ts` passed all three tests, including real 2–10-player rooms
+and J/Q/K/reaction dragging. No fresh APK build or physical-device check is claimed.
+
 ## Browser client - 2026-12-03
 
 Branch `feat/web-nextjs-multiplayer-client` adds `web/` following the inspected

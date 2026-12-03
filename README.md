@@ -1,8 +1,10 @@
 Mobile results and visible hands (2026-12-03): round results now show a score
 table and face-up cards for each player. Local Android cards match the 126x176
 draw-pile size when they fit; wider hands scale down with gaps so every card
-stays visible without overlap or horizontal scrolling. Browser hands wrap with
-gaps and local cards share the pile dimensions. See the roadmap for validation.
+stays visible without overlap or horizontal scrolling. Browser hands stay in one
+row with gaps and horizontal scrolling when needed; local cards share the pile
+dimensions. Android opponent hands scale to avoid overlap, and revealed results
+use one horizontally scrollable row per player. See the roadmap for validation.
 
 Browser client (2026-12-03): `web/` adds the independent Next.js multiplayer game,
 English/Arabic lobby and round table, authoritative J/Q/K/reaction/call controls,

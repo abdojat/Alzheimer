@@ -35,16 +35,25 @@ namespace Alzheimer.Client.UI
             title.text = player + (cards == null ? " ? not provided" : cards.Length == 0 ? " ? empty hand" : "");
             title.gameObject.AddComponent<LayoutElement>().preferredHeight = 36f;
             if (cards == null) return;
-            const int columns = 6;
-            for (var start = 0; start < cards.Length; start += columns)
+            if (cards.Length > 0)
             {
+                var viewport = new GameObject("RevealedHandViewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect), typeof(LayoutElement));
+                viewport.transform.SetParent(parent, false);
+                viewport.GetComponent<Image>().color = Color.clear;
+                viewport.GetComponent<LayoutElement>().preferredHeight = SeatLayoutCalculator.PileCardSize.y + 10f;
                 var row = new GameObject("RevealedHandCards", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-                row.transform.SetParent(parent, false);
-                row.GetComponent<LayoutElement>().preferredHeight = SeatLayoutCalculator.PileCardSize.y;
+                row.transform.SetParent(viewport.transform, false);
+                var rowRect = (RectTransform)row.transform;
+                rowRect.anchorMin = new Vector2(0, .5f); rowRect.anchorMax = new Vector2(0, .5f);
+                rowRect.pivot = new Vector2(0, .5f);
+                rowRect.sizeDelta = new Vector2(cards.Length * SeatLayoutCalculator.PileCardSize.x + (cards.Length - 1) * 10f, SeatLayoutCalculator.PileCardSize.y);
+                var scroll = viewport.GetComponent<ScrollRect>();
+                scroll.horizontal = true; scroll.vertical = false;
+                scroll.content = rowRect; scroll.viewport = (RectTransform)viewport.transform;
                 var layout = row.GetComponent<HorizontalLayoutGroup>();
                 layout.spacing = 10; layout.childControlWidth = layout.childControlHeight = true;
                 layout.childForceExpandWidth = layout.childForceExpandHeight = false;
-                for (var i = start; i < cards.Length && i < start + columns; i++)
+                for (var i = 0; i < cards.Length; i++)
                 {
                     var go = new GameObject("RevealedCard", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
                     go.transform.SetParent(row.transform, false);
