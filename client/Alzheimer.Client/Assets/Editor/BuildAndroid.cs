@@ -39,6 +39,7 @@ namespace Alzheimer.Client.Editor
             var report = BuildPipeline.BuildPlayer(options);
             if (report.summary.result != BuildResult.Succeeded)
                 throw new Exception("Android build failed: " + report.summary.result);
+            UnityEngine.Debug.Log("ALZHEIMER_ANDROID_BUILD_SUCCEEDED: " + output);
         }
 
         private static void ConfigureAndroid()

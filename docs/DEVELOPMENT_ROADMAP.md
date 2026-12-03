@@ -1,5 +1,13 @@
 ﻿# Alzheimer — implementation roadmap and verified status
 
+
+**Current redesign:** `feat/unity-round-table-animations`, milestones A?D committed.
+Shared table/direct targeting/confirmed motion/polish are implemented; final
+Android/live acceptance is in progress. Latest actual Unity run:
+`roundtable-e.xml`, 37 passed / zero failed / two intentional skips.
+See [ROUND_TABLE_REDESIGN.md](ROUND_TABLE_REDESIGN.md). Historical status below
+belongs to earlier UI revisions and does not establish redesigned device acceptance.
+
 **Status updated:** 2026-12-03 on `feat/p3b2-live-multiplayer-validation`. Unity Editor/Play Mode, actual single-client SignalR connectivity, Android build/install/launch and one Editor-host/Android-guest scored LAN round are verified. The owner confirmed the landscape/card presentation on the phone and requested fewer taps. That follow-up has passing automated regression coverage; latest phone UX confirmation, live special-ability/reaction edge cases and final usability acceptance remain outstanding. See [the current evidence](P3B2_VALIDATION.md). P4 has not started.
 
 ## Already present (by code inspection)
@@ -307,3 +315,14 @@ Unity interactive Play Mode: 37 passed / zero failed / two intentional skips
 RectTransform tolerance after explicit destination snapping. An intermediate
 reflow compile error was corrected before this pass. Android and live validation
 are still pending; audio/haptic feel and device performance are not established.
+
+
+Round-table Android acceptance progress: fresh ARM64 IL2CPP development build
+passed after enabling the built-in Android JNI module for haptics. APK 57,910,563
+bytes, SHA256 `A981967FC1954618EB8C2254FF2632021163BD65BA02982C0430910FC29A594D`.
+Freshness and explicit Unity success marker verified; bundled ADB install returned
+Success and Android 16 phone 2502FRA65G launched the landscape app. Main-menu
+screenshot was inspected. This is not yet a redesigned scored multiplayer pass.
+The build wrapper now rejects stale APKs when interactive Unity exits 0 despite
+player compile failure. Full Editor retest: roundtable-e.xml, 37 pass / 0 fail /
+2 intentional live/manual skips. See docs/ROUND_TABLE_REDESIGN.md for evidence.

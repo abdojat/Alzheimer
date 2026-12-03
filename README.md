@@ -1,5 +1,12 @@
 ﻿# Alzheimer — Development Starter
 
+
+Current UI work is on `feat/unity-round-table-animations`: shared 2?10 player
+round table, direct King targeting, magnifier, confirmed card motion, results
+overlay and local feedback/accessibility settings. Unity currently passes 37 tests
+with zero failures and two intentional live/manual skips. Device acceptance is
+in progress; see [round-table implementation and validation](docs/ROUND_TABLE_REDESIGN.md).
+
 Main consolidation (2026-12-03): merged the P3B-2 landscape/client validation branch.
 Fresh checks passed: 1,869 core assertions, 216 SignalR integration assertions,
 server build, generated client C# build, Unity Play Mode (22 passed, 0 failed,
@@ -333,3 +340,14 @@ Unity interactive Play Mode: 37 passed / zero failed / two intentional skips
 RectTransform tolerance after explicit destination snapping. An intermediate
 reflow compile error was corrected before this pass. Android and live validation
 are still pending; audio/haptic feel and device performance are not established.
+
+
+Round-table Android acceptance progress: fresh ARM64 IL2CPP development build
+passed after enabling the built-in Android JNI module for haptics. APK 57,910,563
+bytes, SHA256 `A981967FC1954618EB8C2254FF2632021163BD65BA02982C0430910FC29A594D`.
+Freshness and explicit Unity success marker verified; bundled ADB install returned
+Success and Android 16 phone 2502FRA65G launched the landscape app. Main-menu
+screenshot was inspected. This is not yet a redesigned scored multiplayer pass.
+The build wrapper now rejects stale APKs when interactive Unity exits 0 despite
+player compile failure. Full Editor retest: roundtable-e.xml, 37 pass / 0 fail /
+2 intentional live/manual skips. See docs/ROUND_TABLE_REDESIGN.md for evidence.

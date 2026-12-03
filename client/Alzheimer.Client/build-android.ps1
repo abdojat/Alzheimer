@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$UnityExe,
     [switch]$Interactive
 )
@@ -43,6 +43,7 @@ $unityArguments += @(
     "-output", $output,
     "-logFile", $log
 )
+$buildStartedUtc = [DateTime]::UtcNow
 $unityProcess = Start-Process `
     -FilePath $UnityExe `
     -ArgumentList $unityArguments `
@@ -57,4 +58,9 @@ if (-not (Test-Path $output)) {
     throw "Unity completed without creating $output"
 }
 
+$freshApk = Get-Item -LiteralPath $output
+if ($freshApk.LastWriteTimeUtc -lt $buildStartedUtc -or
+    -not (Select-String -LiteralPath $log -Pattern 'ALZHEIMER_ANDROID_BUILD_SUCCEEDED:' -SimpleMatch -Quiet)) {
+    throw "Unity did not confirm a fresh successful player build. An older APK may still exist. See $log"
+}
 Write-Host "APK created: $output"

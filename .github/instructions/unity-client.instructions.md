@@ -62,3 +62,10 @@ single-client connectivity do not establish two-client full-round acceptance.
   sounds live in Resources/TableAudio; retain their redistribution notice.
 - Latest source Play Mode evidence: roundtable-d5.xml, 37 pass / 0 fail / 2 skips.
   APK/live acceptance must be recorded separately in docs/ROUND_TABLE_REDESIGN.md.
+
+
+Android haptics require the built-in Android JNI module in addition to audio.
+The build script requires a fresh APK timestamp and the dedicated success marker
+emitted after BuildResult.Succeeded: an interactive Unity exit 0 plus an old APK
+is insufficient. Current redesigned APK build/install/landscape launch passed;
+full owner-operated scored acceptance is separate. Details: docs/ROUND_TABLE_REDESIGN.md.
