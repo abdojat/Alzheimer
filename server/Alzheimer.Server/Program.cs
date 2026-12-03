@@ -2,12 +2,15 @@ using Alzheimer.Core;
 using Alzheimer.Server;
 
 var builder = WebApplication.CreateBuilder(args);
+var browserOrigins = BrowserOrigins.Parse(builder.Configuration["ALZHEIMER_ALLOWED_ORIGINS"], builder.Environment.IsDevelopment());
+builder.Services.AddBrowserCors(browserOrigins);
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IGameClock, SystemGameClock>();
 builder.Services.AddSingleton<LobbyStore>();
 builder.Services.AddHostedService<GameDeadlineService>();
 
 var app = builder.Build();
+app.UseBrowserOrigins(browserOrigins);
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "Alzheimer.Server", phase = "authoritative-multiplayer" }));
 app.MapGet("/api/config", () => Results.Ok(new { minPlayers = 2, maxPlayers = 10, minDecks = 1, maxDecks = 4, cardsPerDeck = 54 }));
 app.MapHub<LobbyHub>("/hubs/lobby");

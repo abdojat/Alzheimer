@@ -13,3 +13,5 @@ builds
 **/Logs
 *.apk
 *.aab
+
+web

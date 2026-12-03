@@ -32,3 +32,10 @@ Recordings/
 # OS
 .DS_Store
 Thumbs.db
+
+# Web
+web/node_modules/
+web/.next/
+web/test-results/
+web/playwright-report/
+web/*.tsbuildinfo

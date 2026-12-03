@@ -1,5 +1,30 @@
 ﻿# Alzheimer — implementation roadmap and verified status
 
+## Browser client - 2026-12-03
+
+Branch `feat/web-nextjs-multiplayer-client` adds `web/` following the inspected
+MessagingSystem frontend conventions. W1-W5 functionality includes the Next.js
+foundation, real SignalR lobby, private round table, complete authoritative
+gameplay controls, results, animations, preferences and English/Arabic UI.
+The C# rules and Unity client are unchanged. Server changes are limited to
+configured exact-origin CORS and hub WebSocket Origin checks.
+
+W6 physical Android/browser scenarios and deployed HTTPS-origin connectivity
+remain unverified. See [WEB_CLIENT.md](WEB_CLIENT.md) for implementation, exact
+dependencies, setup, commands and the device/deployment acceptance checklist.
+Historical Unity evidence below does not establish browser interoperability.
+
+Executed browser-client validation: clean `npm ci`, `npm run typecheck`,
+`npm test` (38 tests), `npm run build` (Next 16.5.0) and `npm audit`
+(zero vulnerabilities). Five real-server Chromium tests cover lobby lifecycle,
+J/Q/K and reaction dragging, ordinary turns through scoring and the next deal,
+2-10-player rooms/viewports and Arabic. The server integration suite passed
+236 assertions including HTTP CORS and WebSocket origin regressions. Core smoke
+suite: 1,869 assertions; Release server build: zero warnings/errors. The new
+GitHub Actions workflow is prepared but has not been run remotely. No fresh
+Unity/Android validation or deployment was performed.
+
+
 
 **Current redesign:** `feat/unity-round-table-animations`, milestones A?D committed.
 Shared table/direct targeting/confirmed motion/polish are implemented; final

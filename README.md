@@ -1,3 +1,9 @@
+Browser client (2026-12-03): `web/` adds the independent Next.js multiplayer game,
+English/Arabic lobby and round table, authoritative J/Q/K/reaction/call controls,
+private reveals, results and configurable browser CORS. See
+[web setup, validation and Android acceptance](docs/WEB_CLIENT.md).
+No deployment or fresh mixed Android/browser device pass is claimed.
+
 Release v1.2.0 (2026-12-03): adds the official Android launcher artwork,
 adaptive icons at all six densities, legacy fallbacks, and build-time icon validation.
 Android app version is 1.2.0 (version code 2). See the roadmap for validation.

@@ -20,11 +20,14 @@ var builder = WebApplication.CreateBuilder();
 builder.Logging.ClearProviders();
 builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
 builder.Services.AddSignalR();
+var browserOrigins = BrowserOrigins.Parse("https://cards.example,http://localhost:3000", false);
+builder.Services.AddBrowserCors(browserOrigins);
 builder.Services.AddSingleton<IGameClock>(clock);
 builder.Services.AddSingleton(_ => new LobbyStore(clock, () => new Random(seed)));
 builder.Services.AddHostedService<GameDeadlineService>();
 
 await using var app = builder.Build();
+app.UseBrowserOrigins(browserOrigins);
 app.MapHub<LobbyHub>("/hubs/lobby");
 await app.StartAsync();
 
@@ -39,6 +42,38 @@ var secondRoomGuest = CreateClient(uri);
 
 try
 {
+    using var browser = new HttpClient { BaseAddress = uri };
+    foreach (var origin in new[] { "https://cards.example", "http://localhost:3000", "https://evil.example", "https://cards.example.evil.example" })
+    {
+        using var preflight = new HttpRequestMessage(HttpMethod.Options, "/hubs/lobby/negotiate?negotiateVersion=1");
+        preflight.Headers.Add("Origin", origin);
+        preflight.Headers.Add("Access-Control-Request-Method", "POST");
+        preflight.Headers.Add("Access-Control-Request-Headers", "content-type,x-signalr-user-agent");
+        using var result = await browser.SendAsync(preflight);
+        var allowed = browserOrigins.Contains(origin);
+        Check(result.Headers.Contains("Access-Control-Allow-Origin") == allowed, "CORS preflight exact origin: " + origin);
+        if (allowed) Check(result.Headers.GetValues("Access-Control-Allow-Credentials").Single() == "true", "SignalR credentialed CORS");
+        using var negotiate = new HttpRequestMessage(HttpMethod.Post, "/hubs/lobby/negotiate?negotiateVersion=1");
+        negotiate.Headers.Add("Origin", origin);
+        using var negotiated = await browser.SendAsync(negotiate);
+        Check(negotiated.Headers.Contains("Access-Control-Allow-Origin") == allowed, "negotiate CORS: " + origin);
+    }
+    foreach (var origin in new[] { "https://cards.example", "https://evil.example" })
+    {
+        using var socket = new System.Net.WebSockets.ClientWebSocket();
+        socket.Options.SetRequestHeader("Origin", origin);
+        var connected = false;
+        try { await socket.ConnectAsync(new Uri(uri.ToString().Replace("http://", "ws://") + "hubs/lobby"), CancellationToken.None); connected = true; }
+        catch (System.Net.WebSockets.WebSocketException) { }
+        Check(connected == (origin == "https://cards.example"), "WebSocket exact origin: " + origin);
+        socket.Abort();
+    }
+    foreach (var invalid in new[] { "*", "https://cards.example/path", "https://user:pass@cards.example", "http://cards.example", "https://cards.example?x=1" })
+    {
+        var rejected = false;
+        try { BrowserOrigins.Parse(invalid, false); } catch (InvalidOperationException) { rejected = true; }
+        Check(rejected, "invalid configured browser origin rejected");
+    }
     await Task.WhenAll(
         host.Connection.StartAsync(),
         guest.Connection.StartAsync(),
