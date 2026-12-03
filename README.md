@@ -3,7 +3,7 @@
 
 Current UI work is on `feat/unity-round-table-animations`: shared 2?10 player
 round table, direct King targeting, magnifier, confirmed card motion, results
-overlay and local feedback/accessibility settings. Unity currently passes 37 tests
+overlay and local feedback/accessibility settings. Unity currently passes 38 tests
 with zero failures and two intentional live/manual skips. Device acceptance is
 in progress; see [round-table implementation and validation](docs/ROUND_TABLE_REDESIGN.md).
 
@@ -362,3 +362,13 @@ integration: 219 assertions, including leaving and joining another lobby on the
 same connection and removal of an empty departed lobby. Fresh room-fix APK build
 is in progress. Actual redesigned scoring remains unverified: manual attempts
 reached peeks/Android turn but did not produce completed-round XML.
+
+
+The room-fix APK also built and installed successfully: 57,910,895 bytes,
+SHA256 `2617B7D6B72C4410AB52C7284D5CDB0000E3B03DC353E5E9A8E195C950D21354`.
+Live Leave Room/scored-round retest is pending owner operation. Nothing pushed or merged.
+
+
+Owner-requested redeployment of the room fix: bundled ADB install returned Success
+again and standalone `am start` launched the latest APK. Actual scored-round and
+special-ability acceptance remain open; see ROUND_TABLE_REDESIGN.md for the full record.

@@ -4,7 +4,7 @@
 **Current redesign:** `feat/unity-round-table-animations`, milestones A?D committed.
 Shared table/direct targeting/confirmed motion/polish are implemented; final
 Android/live acceptance is in progress. Latest actual Unity run:
-`roundtable-e.xml`, 37 passed / zero failed / two intentional skips.
+`roundtable-room-fix.xml`, 38 passed / zero failed / two intentional skips.
 See [ROUND_TABLE_REDESIGN.md](ROUND_TABLE_REDESIGN.md). Historical status below
 belongs to earlier UI revisions and does not establish redesigned device acceptance.
 
@@ -337,3 +337,14 @@ integration: 219 assertions, including leaving and joining another lobby on the
 same connection and removal of an empty departed lobby. Fresh room-fix APK build
 is in progress. Actual redesigned scoring remains unverified: manual attempts
 reached peeks/Android turn but did not produce completed-round XML.
+
+
+Room-fix APK built and installed successfully (57,910,895 bytes; SHA256
+`2617B7D6B72C4410AB52C7284D5CDB0000E3B03DC353E5E9A8E195C950D21354`).
+Preserved build log: builds/validation/roundtable-room-build.log. Live Leave Room
+and scored-round retest is pending owner operation; no full-round pass claimed.
+
+
+Owner-requested redeployment of the room fix: bundled ADB install returned Success
+again and standalone `am start` launched the latest APK. Actual scored-round and
+special-ability acceptance remain open; see ROUND_TABLE_REDESIGN.md for the full record.

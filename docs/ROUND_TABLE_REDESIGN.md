@@ -102,7 +102,7 @@ framework, sample pack, scene YAML edit or Unity-version change was introduced.
   an existing stale APK despite Unity's failure/exit 0; it now requires a fresh
   file timestamp and an explicit success marker emitted after BuildResult.Succeeded.
   An install of that older file returned Success but is not redesigned-build evidence.
-- Fresh Android build: **passed**, ARM64 IL2CPP development APK, **57,910,563 bytes**.
+- First redesign Android build: **passed**, ARM64 IL2CPP development APK, **57,910,563 bytes**.
   Exact command: `./client/Alzheimer.Client/build-android.ps1 -UnityExe 'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe' -Interactive`.
   New success marker and fresh output timestamp verified. SHA256:
   `A981967FC1954618EB8C2254FF2632021163BD65BA02982C0430910FC29A594D`.
@@ -124,7 +124,15 @@ framework, sample pack, scene YAML edit or Unity-version change was introduced.
 - New tests: Unity room cleanup/menu state passed in the full 38/0/2 suite; .NET
   integration 219 assertions includes same-connection leave/join and empty-lobby
   removal. Two untracked InitTestScene artifacts from interrupted runs were
-  removed; no tracked scene or GUID was deleted. Updated APK rebuild pending.
+  removed; no tracked scene or GUID was deleted.
+- Room-fix APK build: **passed**, ARM64 IL2CPP, **57,910,895 bytes**. SHA256:
+  `2617B7D6B72C4410AB52C7284D5CDB0000E3B03DC353E5E9A8E195C950D21354`.
+  Freshness/success marker verified by the corrected build wrapper; preserved
+  log `builds/validation/roundtable-room-build.log`. Bundled ADB install: **Success**.
+  Tool review rejected the combined app-launch/health call ("blocked by policy").
+  After the owner requested deployment again, a fresh `adb install -r` returned
+  Success and the narrower standalone `adb shell am start` call succeeded.
+  The latest room-fix APK is installed and launched; live scored retest remains pending.
 
 Automatic approval review rejected the tool launch that set the live-test server
 environment variable (stated reason: "blocked by policy"). Standard Editor tests
