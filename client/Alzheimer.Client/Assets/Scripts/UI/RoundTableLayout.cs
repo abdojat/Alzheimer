@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Alzheimer.Client.Networking;
 using UnityEngine;
@@ -10,6 +10,10 @@ namespace Alzheimer.Client.UI
     {
         public readonly Dictionary<string, PlayerSeatView> Seats = new Dictionary<string, PlayerSeatView>();
         public event Action BackgroundTapped;
+        public int RenderRevision { get; private set; }
+        public RectTransform ReactionDropTarget;
+        public Func<CardView, bool> CanDragReaction;
+        public Action<CardView> ReactionDropped;
         private GameObject _magnifier;
         private Text _magnifierLabel;
         private RectTransform _rect;
@@ -51,6 +55,7 @@ namespace Alzheimer.Client.UI
 
         public void Render(PublicGameViewV1 view, string localId, Action<CardView> selected, bool targetable)
         {
+            RenderRevision++;
             _view = view;
             _localId = localId;
             if (view?.Players == null || view.Players.Length < 2) return;

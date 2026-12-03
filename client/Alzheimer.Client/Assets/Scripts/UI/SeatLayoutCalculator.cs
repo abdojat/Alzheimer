@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 
 namespace Alzheimer.Client.UI
@@ -29,8 +29,11 @@ namespace Alzheimer.Client.UI
         public static Rect CardRect(int index, int count, Vector2 space)
         {
             if (index < 0 || index >= count) throw new ArgumentOutOfRangeException(nameof(index));
-            var width = Mathf.Min(space.y * 0.70f, space.x / Mathf.Min(count, 4));
-            var step = count <= 1 ? 0f : Mathf.Min(width + 4f, (space.x - width) / (count - 1));
+            const float gap = 10f;
+            var visibleCount = Mathf.Min(count, 4);
+            var width = Mathf.Min(space.y * 0.70f,
+                Mathf.Max(1f, space.x - gap * (visibleCount - 1)) / visibleCount);
+            var step = count <= 1 ? 0f : Mathf.Min(width + gap, (space.x - width) / (count - 1));
             return new Rect(-((count - 1) * step + width) / 2f + index * step,
                 -width / 1.4f, width, width / 0.7f);
         }

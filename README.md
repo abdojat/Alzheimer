@@ -1,7 +1,18 @@
-﻿# Alzheimer — Development Starter
+Release v1.1.0 (2026-12-03): ordinary hands now have 10-unit gaps between cards.
+Includes the round table, card animations, tap-to-draw and reaction dragging.
+Fresh validation: 1,869 core assertions, 219 SignalR assertions, and Unity Play Mode
+42 passed / zero failed / two opt-in skips. Fresh Android ARM64 development APK
+built successfully. Physical touch acceptance remains open.
+
+# Alzheimer — Development Starter
+
+Table interaction update (2026-12-03): slightly larger cards, tap the draw pile
+to draw, and drag local hand cards onto the discard pile during reactions.
+Unity Play Mode: 39 passed, zero failed, two opt-in skips. Android build and
+physical-phone gesture acceptance remain pending for this update.
 
 
-Current UI work is on `feat/unity-round-table-animations`: shared 2?10 player
+The UI work is consolidated on `main`: shared 2?10 player
 round table, direct King targeting, magnifier, confirmed card motion, results
 overlay and local feedback/accessibility settings. Unity currently passes 38 tests
 with zero failures and two intentional live/manual skips. Device acceptance is

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using Alzheimer.Client.Networking;
@@ -70,12 +70,30 @@ namespace Alzheimer.Client.UI
 
             _drawPileLabel = CreatePile(_table.transform, "Draw Pile", "DRAW", new Vector2(0.40f, 0.53f));
             new PlayingCardArtwork(_drawPileLabel.transform.parent).Hide();
+            _drawPileLabel.transform.parent.gameObject.AddComponent<Button>().onClick.AddListener(() =>
+            {
+                var view = _network?.PublicGame;
+                if (!_submissionPending && !_roomUnavailable && view?.Phase == GamePhaseV1.AwaitingDraw
+                    && view.ActivePlayerId == _network.LocalPlayerId)
+                    Submit(GameplayActionV1.DrawCard);
+            });
             _discardPileLabel = CreatePile(_table.transform, "Discard Pile", "DISCARD", new Vector2(0.55f, 0.53f));
             _discardArtwork = new PlayingCardArtwork(_discardPileLabel.transform.parent);
             var privateDrawLabel = CreatePile(_table.transform, "Private Draw", "YOUR DRAW", new Vector2(0.69f, 0.53f));
             _drawnCardImage = privateDrawLabel.transform.parent.GetComponent<Image>();
             _drawnArtwork = new PlayingCardArtwork(privateDrawLabel.transform.parent);
             HideDrawnArtwork();
+            _table.ReactionDropTarget = (RectTransform)_discardPileLabel.transform.parent;
+            _table.CanDragReaction = card => !_roomUnavailable && !_submissionPending
+                && card.PlayerId == _network?.LocalPlayerId
+                && IsReactionWindowOpen(_network?.PublicGame)
+                && !IsLocalReactionDone(_network.PublicGame);
+            _table.ReactionDropped = card =>
+            {
+                if (!_table.CanDragReaction(card)) return;
+                _selectedHandIndex = card.CardIndex;
+                SubmitReactionThrow();
+            };
             _feedback = panel.gameObject.AddComponent<TableFeedback>();
             _animations = panel.gameObject.AddComponent<TableAnimationCoordinator>();
             _animations.Initialize(_table, (RectTransform)_drawPileLabel.transform.parent, (RectTransform)_discardPileLabel.transform.parent);
@@ -500,6 +518,8 @@ namespace Alzheimer.Client.UI
             }
             _resultOverlay.SetActive(false);
             var publicView = privateView.Public;
+            _drawPileLabel.transform.parent.GetComponent<Button>().interactable = !_roomUnavailable && !_submissionPending
+                && publicView?.Phase == GamePhaseV1.AwaitingDraw && publicView.ActivePlayerId == _network?.LocalPlayerId;
             if (publicView == null)
                 return;
 
@@ -545,7 +565,7 @@ namespace Alzheimer.Client.UI
                 return;
 
             if (publicView.Phase == GamePhaseV1.AwaitingDraw)
-                CreateActionButton("DRAW CARD", () => Submit(GameplayActionV1.DrawCard));
+                _status.text = "Tap the draw pile to draw a card.";
             else if (publicView.Phase == GamePhaseV1.AwaitingDrawResolution)
             {
                 if (!HasViewedDrawnCard(privateView))
@@ -1137,7 +1157,7 @@ namespace Alzheimer.Client.UI
                 GamePhaseV1.AwaitingDrawResolution => "View your draw, then keep it or discard it.",
                 GamePhaseV1.AwaitingAbilityResolution => "Choose a target for your special card.",
                 GamePhaseV1.AwaitingPostResolutionDecision => "End your turn, or call Alzheimer.",
-                GamePhaseV1.AwaitingReactionResolution => "Match the discard rank, or choose Done.",
+                GamePhaseV1.AwaitingReactionResolution => "Drag a hand card onto the discard pile, or choose Done.",
                 GamePhaseV1.FinalPhase => "One last turn. Reactions are closed.",
                 GamePhaseV1.RoundCompleted => "Round complete. Compare your scores.",
                 _ => "Waiting for the next turn."
@@ -1223,7 +1243,7 @@ namespace Alzheimer.Client.UI
             go.transform.SetParent(parent, false);
             var rect = go.AddComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = anchor;
-            rect.sizeDelta = new Vector2(112f, 156f);
+            rect.sizeDelta = new Vector2(126f, 176f);
             var image = go.AddComponent<Image>();
             image.color = name == "Draw Pile" ? new Color(0.08f, 0.15f, 0.23f) : new Color(0.98f, 0.96f, 0.90f);
             var border = go.AddComponent<Outline>();

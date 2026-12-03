@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -802,14 +802,14 @@ namespace Alzheimer.Client.Tests
                 SetPrivateField(screen, "_pendingCommandId", (Guid?)commandId);
                 InvokePrivate(screen, "HandlePrivateState", privateView);
 
-                var drawButton = FindActionLabel(root.transform, "DRAW CARD").GetComponentInParent<Button>();
+                var drawButton = System.Array.Find(root.GetComponentsInChildren<Button>(true), b => b.name == "Draw Pile");
                 Assert.That(drawButton.interactable, Is.False);
 
                 InvokePrivate(screen, "HandleCommandAccepted", Guid.NewGuid());
-                Assert.That(FindActionLabel(root.transform, "DRAW CARD").GetComponentInParent<Button>().interactable, Is.False);
+                Assert.That(System.Array.Find(root.GetComponentsInChildren<Button>(true), b => b.name == "Draw Pile").interactable, Is.False);
 
                 InvokePrivate(screen, "HandleCommandAccepted", commandId);
-                Assert.That(FindActionLabel(root.transform, "DRAW CARD").GetComponentInParent<Button>().interactable, Is.True);
+                Assert.That(System.Array.Find(root.GetComponentsInChildren<Button>(true), b => b.name == "Draw Pile").interactable, Is.True);
             }
             finally
             {

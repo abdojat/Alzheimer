@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Alzheimer.Client.Networking;
 using UnityEngine;
@@ -98,7 +98,7 @@ namespace Alzheimer.Client.UI
 
         public void LayoutCards(int count)
         {
-            var space = new Vector2(_rect.sizeDelta.x - 12f, _rect.sizeDelta.y * 0.62f);
+            var space = new Vector2(_rect.sizeDelta.x - 12f, _rect.sizeDelta.y * 0.68f);
             for (var i = 0; i < count && i < Cards.Count; i++)
             {
                 var bounds = SeatLayoutCalculator.CardRect(i, count, space);

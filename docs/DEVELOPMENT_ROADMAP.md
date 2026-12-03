@@ -348,3 +348,72 @@ and scored-round retest is pending owner operation; no full-round pass claimed.
 Owner-requested redeployment of the room fix: bundled ADB install returned Success
 again and standalone `am start` launched the latest APK. Actual scored-round and
 special-ability acceptance remain open; see ROUND_TABLE_REDESIGN.md for the full record.
+
+
+### Pile touch and reaction drag milestone (2026-12-03)
+
+Owner-requested presentation change: hand cards use more seat height and slightly
+more overlap for larger faces; central pile cards are 126x176 (previously 112x156).
+Tap the draw pile on your mandatory-draw turn. During an open reaction, drag a
+local hand card onto the discard pile. The opaque preview follows the pointer;
+outside drops, refreshed snapshots, Done, deadlines and pending submissions cancel
+without changing the hand. The existing throw button remains available. Commands,
+matching and penalties remain server-authoritative; no rule changes.
+
+Executed validation:
+- `dotnet run --project tests/Alzheimer.SmokeTests`: all 1,869 assertions passed.
+- `dotnet build client/Alzheimer.Client/Alzheimer.Client.slnx -c Release`: passed,
+  zero errors and 25 existing protocol DTO warnings before the final test adjustment.
+- Unity 6000.6.10f1 `-batchmode -nographics -projectPath
+  D:/Users/abdal/Desktop/Alzheimer/client/Alzheimer.Client -runTests
+  -testPlatform PlayMode -testResults
+  D:/Users/abdal/Desktop/Alzheimer/builds/validation/pile-gestures-final.xml
+  -logFile D:/Users/abdal/Desktop/Alzheimer/builds/validation/pile-gestures-final.log`:
+  inspected XML, 39 passed / zero failed / two intentional live/manual skips.
+  Covers drag/drop submission, outside drops, unavailable interaction and snapshot
+  invalidation; pending-command regression now checks the draw pile button.
+  First run failed the obsolete Draw action-button lookup; corrected before rerun.
+- `git diff --check`: passed.
+
+No Android build, install or physical touch test was run for this change. Phone
+acceptance and existing multiplayer edge-case checks remain open.
+
+### Owner-requested phone redeployment (2026-12-03)
+
+- `dotnet run --project tests/Alzheimer.SmokeTests`: 1,869 assertions passed.
+- Unity 6000.6.10f1 batch Play Mode rerun: 39 passed, zero failed, two opt-in
+  skips; inspected `builds/validation/phone-redeploy-tests.xml` (log alongside).
+- `./client/Alzheimer.Client/build-android.ps1 -UnityExe 'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe'`:
+  fresh ARM64 IL2CPP development APK succeeded, including wrapper freshness check.
+- Bundled ADB `install -r builds/android/Alzheimer.apk`: Success on phone
+  2502FRA65G; `am start` launched UnityPlayerActivity, confirmed foreground by
+  `dumpsys activity activities`. Unity Editor opened for manual testing.
+- Existing server on port 5050 returned health status `ok`. Physical gestures
+  and multiplayer scored-round acceptance were not exercised in this rerun.
+
+
+### v1.1.0 spacing and main consolidation (2026-12-03)
+
+Owner requested extra card spacing, consolidation of all work onto main, removal
+of merged branches, and a new release. Ordinary hands of up to four cards now
+reserve 10 canvas units between cards; larger hands retain bounded overlap.
+Added regression coverage for two-, three- and four-card hands at three seat sizes.
+Includes the previously uncommitted pile-touch/reaction-drag milestone above.
+
+Executed validation:
+- `dotnet run --project tests/Alzheimer.SmokeTests`: 1,869 assertions passed.
+- `dotnet run --project tests/Alzheimer.Server.IntegrationTests -c Release`: 219 assertions passed.
+- Unity 6000.6.10f1 batch Play Mode with `-runTests -testPlatform PlayMode`:
+  inspected builds/validation/release-spacing.xml: 42 passed, zero failed,
+  two opt-in live/manual skips (log alongside).
+- `dotnet build client/Alzheimer.Client/Alzheimer.Client.slnx -c Release`:
+  zero errors, 25 existing protocol serialization warnings.
+- `dotnet build server/Alzheimer.Server -c Release`: zero warnings/errors.
+- `./client/Alzheimer.Client/build-android.ps1 -UnityExe
+  'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe'`:
+  fresh ARM64 IL2CPP development APK succeeded, including freshness check.
+- `git diff --check`: passed.
+
+Release APK: builds/android/Alzheimer.apk. No physical-device install, touch
+acceptance or live multiplayer device session was performed for this release.
+Remaining live checks in ROUND_TABLE_REDESIGN.md remain open.

@@ -9,6 +9,48 @@ namespace Alzheimer.Client.Tests
     public sealed class RoundTableTests
     {
         [Test]
+        public void ReactionDragSubmitsOnlyOnPileAndCancelsAfterStateRefresh()
+        {
+            var go = new GameObject("DragTable", typeof(RectTransform));
+            var events = new GameObject("Events", typeof(UnityEngine.EventSystems.EventSystem));
+            try
+            {
+                ((RectTransform)go.transform).sizeDelta = new Vector2(1450, 900);
+                var table = go.AddComponent<RoundTableLayout>(); table.Initialize();
+                var view = new PublicGameViewV1 { Players = new[] {
+                    new PublicPlayerViewV1 { PlayerId = "a", HandCount = 4 },
+                    new PublicPlayerViewV1 { PlayerId = "b", HandCount = 4 } } };
+                table.Render(view, "a", null, false);
+                var target = new GameObject("Discard", typeof(RectTransform));
+                target.transform.SetParent(go.transform, false);
+                table.ReactionDropTarget = (RectTransform)target.transform;
+                table.ReactionDropTarget.sizeDelta = new Vector2(126,176);
+                var card = table.Seats["a"].Cards[0];
+                var gesture = card.GetComponent<CardMagnifierGesture>();
+                var allowed = true; var submitted = 0;
+                table.CanDragReaction = c => allowed && c.PlayerId == "a";
+                table.ReactionDropped = c => submitted++;
+                var data = new UnityEngine.EventSystems.PointerEventData(events.GetComponent<UnityEngine.EventSystems.EventSystem>())
+                    { position = Vector2.zero };
+                gesture.OnBeginDrag(data); gesture.OnEndDrag(data);
+                Assert.That(submitted, Is.EqualTo(1));
+                data.position = new Vector2(500,500);
+                gesture.OnBeginDrag(data); gesture.OnEndDrag(data);
+                Assert.That(submitted, Is.EqualTo(1), "Outside drops cancel");
+                data.position = Vector2.zero;
+                gesture.OnBeginDrag(data); allowed = false; gesture.OnEndDrag(data);
+                Assert.That(submitted, Is.EqualTo(1), "Done, deadline or pending state cancels");
+                allowed = true;
+                gesture.OnBeginDrag(data); table.Render(view, "a", null, false); gesture.OnEndDrag(data);
+                Assert.That(submitted, Is.EqualTo(1), "Snapshot changes invalidate the dragged slot");
+                allowed = false;
+                gesture.OnBeginDrag(data); gesture.OnEndDrag(data);
+                Assert.That(submitted, Is.EqualTo(1));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); UnityEngine.Object.DestroyImmediate(events); }
+        }
+
+        [Test]
         public void MotionEndpointsAndLocalSettingsDoNotAlterProjection()
         {
             var go = new GameObject("Motion", typeof(RectTransform));
@@ -111,6 +153,18 @@ namespace Alzheimer.Client.Tests
                     }
                 }
             }
+        }
+
+        [TestCase(2)] [TestCase(3)] [TestCase(4)]
+        public void OrdinaryHandsHaveVisibleGaps(int count)
+        {
+            foreach (var size in new[] { new Vector2(160, 100), new Vector2(220, 110), new Vector2(285, 143) })
+                for (var i = 1; i < count; i++)
+                {
+                    var previous = SeatLayoutCalculator.CardRect(i - 1, count, size);
+                    var current = SeatLayoutCalculator.CardRect(i, count, size);
+                    Assert.That(current.xMin - previous.xMax, Is.EqualTo(10f).Within(.001f));
+                }
         }
 
         [TestCase(1)] [TestCase(4)] [TestCase(10)] [TestCase(30)] [TestCase(216)]
