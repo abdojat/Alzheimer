@@ -13,6 +13,7 @@ namespace Alzheimer.Client.UI
         public bool IsSelected { get; private set; }
         public bool IsRevealed { get; private set; }
 
+        internal bool SuppressNextTap;
         private Button _button;
         private Text _label;
         private Image _image;
@@ -38,6 +39,7 @@ namespace Alzheimer.Client.UI
 
         private void OnTapped()
         {
+            if (SuppressNextTap) { SuppressNextTap = false; return; }
             SetSelected(!IsSelected);
             Selected?.Invoke(this);
         }

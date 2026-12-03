@@ -9,6 +9,9 @@ namespace Alzheimer.Client.UI
     public sealed class RoundTableLayout : MonoBehaviour
     {
         public readonly Dictionary<string, PlayerSeatView> Seats = new Dictionary<string, PlayerSeatView>();
+        public event Action BackgroundTapped;
+        private GameObject _magnifier;
+        private Text _magnifierLabel;
         private RectTransform _rect;
         private PublicGameViewV1 _view;
         private string _localId;
@@ -38,6 +41,9 @@ namespace Alzheimer.Client.UI
         public void Initialize()
         {
             _rect = (RectTransform)transform;
+            var background = gameObject.AddComponent<Image>();
+            background.color = Color.clear;
+            gameObject.AddComponent<Button>().onClick.AddListener(() => BackgroundTapped?.Invoke());
             Surface("GoldenRim", new Vector2(0.035f, 0.04f), new Vector2(0.965f, 0.96f), new Color(0.65f, 0.40f, 0.16f));
             Surface("EmeraldFelt", new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.94f), new Color(0.035f, 0.34f, 0.27f));
             Surface("FeltHighlight", new Vector2(0.10f, 0.12f), new Vector2(0.90f, 0.88f), new Color(0.07f, 0.40f, 0.31f, 0.45f));
@@ -103,6 +109,36 @@ namespace Alzheimer.Client.UI
             var rect = image.rectTransform;
             rect.anchorMin = min; rect.anchorMax = max;
             rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
+        public void ShowMagnifier(CardView card)
+        {
+            if (_magnifier == null)
+            {
+                _magnifier = new GameObject("CardMagnifier", typeof(RectTransform), typeof(Image));
+                _magnifier.transform.SetParent(transform, false);
+                var image = _magnifier.GetComponent<Image>();
+                image.color = new Color(.06f, .14f, .22f); image.raycastTarget = false;
+                var rect = image.rectTransform;
+                rect.sizeDelta = new Vector2(190, 245);
+                new PlayingCardArtwork(_magnifier.transform).Hide();
+                _magnifierLabel = Label(_magnifier.transform, "PositionCaption", 22);
+                _magnifierLabel.rectTransform.anchoredPosition = new Vector2(0, -150);
+                _magnifierLabel.rectTransform.sizeDelta = new Vector2(300, 65);
+            }
+            _magnifier.SetActive(true);
+            _magnifier.transform.SetAsLastSibling();
+            var point = (Vector2)transform.InverseTransformPoint(card.transform.position) + new Vector2(0, 170);
+            point.x = Mathf.Clamp(point.x, -_rect.rect.width / 2 + 155, _rect.rect.width / 2 - 155);
+            point.y = Mathf.Clamp(point.y, -_rect.rect.height / 2 + 190, _rect.rect.height / 2 - 145);
+            ((RectTransform)_magnifier.transform).anchoredPosition = point;
+            var player = Array.Find(_view.Players, p => p.PlayerId == card.PlayerId);
+            _magnifierLabel.text = $"{player?.DisplayName} ? card {card.CardIndex + 1}";
+        }
+
+        public void DismissMagnifier()
+        {
+            if (_magnifier != null) _magnifier.SetActive(false);
         }
 
         public static Text Label(Transform parent, string name, int size)

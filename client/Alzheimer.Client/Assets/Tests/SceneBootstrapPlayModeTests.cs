@@ -315,8 +315,22 @@ namespace Alzheimer.Client.Tests
 
                 privateView.PendingDrawnCard.Rank = CardRankV1.King;
                 InvokePrivate(screen, "RenderActions", privateView);
-                Assert.That(FindActionLabel(root.transform, "SWAP YOUR CARD 1 WITH Guest CARD 2"), Is.Not.Null);
-                Assert.That(FindActionLabel(root.transform, "SWAP YOUR CARD 1 WITH Guest CARD 1"), Is.Not.Null);
+                Assert.That(FindActionLabel(root.transform, "TAP AN OPPONENT CARD"), Is.Not.Null);
+                var table = root.GetComponentInChildren<RoundTableLayout>();
+                var target = table.Seats["guest"].Cards[1];
+                InvokePrivate(target, "OnTapped");
+                Assert.That(FindActionLabel(root.transform, "CONFIRM SWAP"), Is.Not.Null);
+                Assert.That(target.IsSelected, Is.True);
+                Assert.That(target.IsRevealed, Is.False);
+                Assert.That(FindActionLabel(root.transform, "Your card 1 ? Guest card 2"), Is.Not.Null);
+                table.ShowMagnifier(target);
+                Assert.That(table.transform.Find("CardMagnifier/TopCorner").GetComponent<Text>().text, Is.Empty);
+                Assert.That(table.transform.Find("CardMagnifier/PositionCaption").GetComponent<Text>().text, Does.Contain("Guest"));
+                InvokePrivate(screen, "HandlePublicState", publicView);
+                Assert.That(GetPrivateField<string>(screen, "_kingTargetPlayerId"), Is.Null);
+                Assert.That(table.transform.Find("CardMagnifier").gameObject.activeSelf, Is.False);
+                InvokePrivate(screen, "CancelSelection");
+                Assert.That(GetPrivateField<int>(screen, "_selectedHandIndex"), Is.EqualTo(-1));
 
                 privateView.AbilityDeadlineUtc = DateTimeOffset.UtcNow.AddSeconds(-1);
                 InvokePrivate(screen, "RenderActions", privateView);

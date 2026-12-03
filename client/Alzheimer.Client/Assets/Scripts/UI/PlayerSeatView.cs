@@ -63,6 +63,7 @@ namespace Alzheimer.Client.UI
                 var card = go.AddComponent<CardView>();
                 card.Initialize(index);
                 card.BindPlayer(PlayerId);
+                go.AddComponent<CardMagnifierGesture>().Initialize(card, GetComponentInParent<RoundTableLayout>());
                 card.Selected += c => selected?.Invoke(c);
                 Cards.Add(card);
             }

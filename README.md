@@ -294,3 +294,14 @@ Actual checks: Unity 6000.6.10f1 interactive Play Mode, 34 passed / 0 failed /
 First Unity run exposed ten-seat overlap and a roster-less old fixture; both fixed
 before the passing run. Android/device acceptance, direct King targeting,
 magnifier, animation and polish remain subsequent milestones. No rule changes.
+
+
+Round-table Milestone B: King targets are selected by tapping own then opponent
+cards and confirming; Cancel clears both. Public updates invalidate the target,
+confirmation checks indices/deadline/pending state, and the original v1 command
+is retained. Background taps clear uncommitted selection. A 450 ms long press
+shows an opaque magnifier with player/position only and suppresses accidental tap;
+release, exit and state changes dismiss it. The side controls remain phase-specific.
+Unity interactive Play Mode: 34 passed, zero failed, two intentional live/manual
+skips (`builds/validation/roundtable-b.xml`). Phone detected via bundled ADB;
+redesigned APK and live retest still pending.
