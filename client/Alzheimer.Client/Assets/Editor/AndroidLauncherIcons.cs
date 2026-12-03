@@ -1,3 +1,4 @@
+using Alzheimer.Client.UI;
 using System;
 using System.IO;
 using UnityEditor;
@@ -10,7 +11,7 @@ namespace Alzheimer.Client.Editor
     public static class AndroidLauncherIcons
     {
         private const string Root = "Assets/Art/Icons/";
-        private const string Original = Root + "AlzheimerAppIcon.png";
+        private const string Original = Root + "AlzheimerBlueAppIcon.png";
         private const string Foreground = Root + "AlzheimerAdaptiveForeground.png";
         private const string Background = Root + "AlzheimerAdaptiveBackground.png";
 
@@ -24,10 +25,8 @@ namespace Alzheimer.Client.Editor
             // Fill Android's central 72/108 viewport. The card hands and center
             // cards remain central; launcher masks trim only peripheral corners.
             WriteCanvas(source, Foreground, 2f / 3f, Color.clear);
-            // Extend the wooden rim behind the launcher mask without a white frame.
-            var wood = source.GetPixel(source.width / 2, source.height * 97 / 100);
-            wood.a = 1;
-            WriteCanvas(source, Background, 0, wood);
+            // Use the shared navy behind every launcher mask.
+            WriteCanvas(source, Background, 0, GameTheme.Background);
             Import(Original, false);
             Assign(AndroidPlatformIconKind.Adaptive, Import(Background, false), Import(Foreground, false));
             AssetDatabase.SaveAssets();

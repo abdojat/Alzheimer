@@ -48,9 +48,9 @@ namespace Alzheimer.Client.UI
             var background = gameObject.AddComponent<Image>();
             background.color = Color.clear;
             gameObject.AddComponent<Button>().onClick.AddListener(() => BackgroundTapped?.Invoke());
-            Surface("GoldenRim", new Vector2(0.035f, 0.04f), new Vector2(0.965f, 0.96f), new Color(0.65f, 0.40f, 0.16f));
-            Surface("EmeraldFelt", new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.94f), new Color(0.035f, 0.34f, 0.27f));
-            Surface("FeltHighlight", new Vector2(0.10f, 0.12f), new Vector2(0.90f, 0.88f), new Color(0.07f, 0.40f, 0.31f, 0.45f));
+            Surface("GoldenRim", new Vector2(0.035f, 0.04f), new Vector2(0.965f, 0.96f), GameTheme.Accent);
+            Surface("EmeraldFelt", new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.94f), GameTheme.Background);
+            Surface("FeltHighlight", new Vector2(0.10f, 0.12f), new Vector2(0.90f, 0.88f), GameTheme.Alpha(GameTheme.Accent, 0.45f));
         }
 
         public void Render(PublicGameViewV1 view, string localId, Action<CardView> selected, bool targetable)
@@ -125,7 +125,7 @@ namespace Alzheimer.Client.UI
                 _magnifier = new GameObject("CardMagnifier", typeof(RectTransform), typeof(Image));
                 _magnifier.transform.SetParent(transform, false);
                 var image = _magnifier.GetComponent<Image>();
-                image.color = new Color(.06f, .14f, .22f); image.raycastTarget = false;
+                image.color = GameTheme.Background; image.raycastTarget = false;
                 var rect = image.rectTransform;
                 rect.sizeDelta = new Vector2(190, 245);
                 new PlayingCardArtwork(_magnifier.transform).Hide();
@@ -154,7 +154,7 @@ namespace Alzheimer.Client.UI
             go.transform.SetParent(parent, false);
             var text = go.GetComponent<Text>();
             text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            text.fontSize = size; text.color = Color.white;
+            text.fontSize = size; text.color = GameTheme.Card;
             text.alignment = TextAnchor.MiddleCenter;
             text.raycastTarget = false;
             text.supportRichText = false;

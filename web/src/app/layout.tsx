@@ -4,7 +4,7 @@ export const metadata: Metadata = {
     title: "Alzheimer — a little memory, a little mischief",
     description:
         "The multiplayer memory card game. Gather your friends around the table.",
-    icons: { icon: "/images/alzheimer.png" },
+    icons: { icon: "/images/alzheimer-blue.svg" },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 export default function RootLayout({

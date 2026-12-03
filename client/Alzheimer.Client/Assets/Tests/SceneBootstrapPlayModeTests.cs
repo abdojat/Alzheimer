@@ -57,8 +57,8 @@ namespace Alzheimer.Client.Tests
                 Assert.That(root.transform.Find("Background/SERVER ADDRESS"), Is.Null);
                 var create = GetPrivateField<Button>(menu, "_createButton");
                 Assert.That(create.targetGraphic, Is.Not.Null);
-                Assert.That(create.colors.normalColor, Is.EqualTo(new Color(1f, .78f, .12f)));
-                Assert.That(create.colors.disabledColor, Is.EqualTo(new Color(.12f, .17f, .19f, .55f)));
+                Assert.That(create.colors.normalColor, Is.EqualTo(GameTheme.Accent));
+                Assert.That(create.colors.disabledColor, Is.EqualTo(GameTheme.Disabled));
                 Assert.That(create.GetComponent<Outline>(), Is.Not.Null);
                 Assert.That(create.GetComponent<Shadow>(), Is.Not.Null);
                 Assert.That(create.colors.pressedColor, Is.Not.EqualTo(create.colors.normalColor));

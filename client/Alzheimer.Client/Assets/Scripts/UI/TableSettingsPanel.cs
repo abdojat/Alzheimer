@@ -13,7 +13,7 @@ namespace Alzheimer.Client.UI
             var rect = (RectTransform)_panel.transform;
             rect.anchorMin = new Vector2(.48f, .29f); rect.anchorMax = new Vector2(.97f, .80f);
             rect.offsetMin = rect.offsetMax = Vector2.zero;
-            _panel.GetComponent<Image>().color = new Color(.035f, .11f, .14f, .99f);
+            _panel.GetComponent<Image>().color = GameTheme.Alpha(GameTheme.Background, 0.99f);
             var layout = _panel.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(25,25,20,20); layout.spacing = 12;
             layout.childControlWidth = true; layout.childControlHeight = true; layout.childForceExpandHeight = false;
@@ -26,11 +26,11 @@ namespace Alzheimer.Client.UI
             volume.text = "Sound volume"; volume.gameObject.AddComponent<LayoutElement>().preferredHeight = 30;
             var sliderObject = new GameObject("SoundVolume", typeof(RectTransform), typeof(Image), typeof(Slider));
             sliderObject.transform.SetParent(_panel.transform, false);
-            sliderObject.GetComponent<Image>().color = new Color(.1f,.27f,.28f);
+            sliderObject.GetComponent<Image>().color = GameTheme.Pressed;
             sliderObject.AddComponent<LayoutElement>().preferredHeight = 42;
             var slider = sliderObject.GetComponent<Slider>();
             var handle = new GameObject("Handle", typeof(RectTransform), typeof(Image)); handle.transform.SetParent(sliderObject.transform, false);
-            handle.GetComponent<Image>().color = new Color(1f,.8f,.3f);
+            handle.GetComponent<Image>().color = GameTheme.Reward;
             ((RectTransform)handle.transform).sizeDelta = new Vector2(30, 42);
             slider.handleRect = (RectTransform)handle.transform; slider.targetGraphic = handle.GetComponent<Image>();
             slider.value = TablePresentationSettings.Volume;
@@ -50,9 +50,9 @@ namespace Alzheimer.Client.UI
         {
             var go = new GameObject(label, typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(_panel.transform, false);
-            go.GetComponent<Image>().color = new Color(.13f,.29f,.30f);
+            go.GetComponent<Image>().color = GameTheme.Pressed;
             go.AddComponent<LayoutElement>().preferredHeight = 54;
-            var text = RoundTableLayout.Label(go.transform, "Label", 24); text.text = label; text.color = new Color(.12f, .10f, .025f);
+            var text = RoundTableLayout.Label(go.transform, "Label", 24); text.text = label; text.color = GameTheme.Background;
             text.rectTransform.anchorMin = Vector2.zero; text.rectTransform.anchorMax = Vector2.one;
             text.rectTransform.offsetMin = text.rectTransform.offsetMax = Vector2.zero;
             var button = go.GetComponent<Button>(); ButtonAppearance.Apply(button); button.onClick.AddListener(action); return button;

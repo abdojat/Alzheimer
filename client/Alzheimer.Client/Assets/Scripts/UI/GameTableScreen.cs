@@ -50,7 +50,7 @@ namespace Alzheimer.Client.UI
 
         public void Initialize(GameObject root)
         {
-            var panel = CreatePanel(root.transform, "Table", new Color(0.035f, 0.085f, 0.09f));
+            var panel = CreatePanel(root.transform, "Table", GameTheme.Background);
             var tableObject = new GameObject("RoundTable", typeof(RectTransform));
             tableObject.transform.SetParent(panel.transform, false);
             var tableRect = (RectTransform)tableObject.transform;
@@ -102,7 +102,7 @@ namespace Alzheimer.Client.UI
 
             _timer = CreateText(panel.transform, "ReactionTimer", "Reaction: --", 34);
             _timer.fontSize = 25;
-            _timer.color = new Color(0.89f, 0.77f, 0.48f);
+            _timer.color = GameTheme.Reward;
             SetAnchored(_timer.rectTransform, new Vector2(0.39f, 0.34f), new Vector2(0.39f, 0.34f), new Vector2(1150f, 42f));
 
             _drawnCardText = CreateText(panel.transform, "DrawnCardReveal", "", 36);
@@ -120,7 +120,7 @@ namespace Alzheimer.Client.UI
             actionRect.anchorMin = new Vector2(0.79f, 0.18f);
             actionRect.anchorMax = new Vector2(0.99f, 0.77f);
             actionRect.offsetMin = actionRect.offsetMax = Vector2.zero;
-            actionViewport.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.01f);
+            actionViewport.AddComponent<Image>().color = GameTheme.Alpha(GameTheme.Background, 0.01f);
             actionViewport.AddComponent<RectMask2D>();
             var scroll = actionViewport.AddComponent<ScrollRect>();
             scroll.horizontal = false;
@@ -150,7 +150,7 @@ namespace Alzheimer.Client.UI
 
             var leave = CreateButton(panel.transform, "Leave", "LEAVE TABLE", 26, new Vector2(0.89f, 0.045f), LeaveTable);
             leave.GetComponent<RectTransform>().sizeDelta = new Vector2(330f, 60f);
-            leave.GetComponent<Image>().color = new Color(0.12f, 0.18f, 0.21f);
+            ButtonAppearance.Apply(leave, secondary: true);
 
             var results = panel.gameObject.AddComponent<RoundResultsPanel>();
             results.Initialize(panel.transform);
@@ -208,6 +208,7 @@ namespace Alzheimer.Client.UI
             if (isReactionPhase && publicView.ReactionDeadlineUtc.HasValue)
             {
                 var seconds = (publicView.ReactionDeadlineUtc.Value - DateTimeOffset.UtcNow).TotalSeconds;
+                _timer.color = seconds <= 5 ? GameTheme.Danger : GameTheme.Reward;
                 _timer.text = $"Reaction: {(seconds > 0 ? Mathf.CeilToInt((float)seconds) + "s" : "closing")} | "
                     + FormatReactionTargets(publicView);
             }
@@ -218,12 +219,16 @@ namespace Alzheimer.Client.UI
                     && abilityDeadline.HasValue)
                 {
                     var seconds = (abilityDeadline.Value - DateTimeOffset.UtcNow).TotalSeconds;
+                    _timer.color = seconds <= 5 ? GameTheme.Danger : GameTheme.Reward;
                     _timer.text = seconds > 0
                         ? $"Ability: {Mathf.CeilToInt((float)seconds)}s"
                         : "Ability: closing";
                 }
                 else
+                {
+                    _timer.color = GameTheme.Reward;
                     _timer.text = "Timer: --";
+                }
             }
 
             var privateView = _network?.PrivateGame;
@@ -963,7 +968,7 @@ namespace Alzheimer.Client.UI
             _viewedDrawnCardId = drawn.PhysicalCardId;
             _drawnCardText.text = "Drawn card: " + FormatCard(drawn);
             _drawnArtwork.Reveal(FormatCard(drawn));
-            _drawnCardImage.color = new Color(0.98f, 0.96f, 0.90f);
+            _drawnCardImage.color = GameTheme.Card;
             _drawnRevealUntilUtc = DateTimeOffset.UtcNow.AddSeconds(5);
         }
 
@@ -1037,7 +1042,7 @@ namespace Alzheimer.Client.UI
         {
             _drawnArtwork?.Hide();
             if (_drawnCardImage != null)
-                _drawnCardImage.color = new Color(0.07f, 0.13f, 0.21f);
+                _drawnCardImage.color = GameTheme.Background;
         }
 
         private Button CreateActionButton(string label, UnityEngine.Events.UnityAction action)
@@ -1045,11 +1050,7 @@ namespace Alzheimer.Client.UI
             var button = CreateButton(_actionParent, label, label, 26, new Vector2(0.5f, 0.5f), action);
             var primary = label == "DRAW CARD" || label == "PEEK TWO CARDS" || label == "END TURN"
                 || label == "DISCARD DRAWN" || label == "REACTION DONE";
-            button.GetComponent<Image>().color = primary
-                ? new Color(0.80f, 0.65f, 0.35f)
-                : new Color(0.12f, 0.25f, 0.28f);
-            button.GetComponentInChildren<Text>().color = primary
-                ? new Color(0.055f, 0.09f, 0.10f) : Color.white;
+            ButtonAppearance.Apply(button, secondary: !primary && label != "CALL ALZHEIMER", danger: label == "CALL ALZHEIMER");
             var rect = button.GetComponent<RectTransform>();
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
@@ -1142,7 +1143,7 @@ namespace Alzheimer.Client.UI
             text.text = value;
             text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.fontSize = 23;
-            text.color = Color.white;
+            text.color = GameTheme.Card;
             text.alignment = TextAnchor.MiddleLeft;
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Overflow;
@@ -1229,15 +1230,14 @@ namespace Alzheimer.Client.UI
             layout.preferredWidth = width;
             layout.preferredHeight = height;
             var image = go.AddComponent<Image>();
-            image.color = new Color(0.92f, 0.92f, 0.92f);
+            image.color = GameTheme.Card;
             var button = go.AddComponent<Button>();
-            ButtonAppearance.Apply(button);
             var text = CreateText(go.transform, "CardLabel", "?", 54);
             text.rectTransform.anchorMin = Vector2.zero;
             text.rectTransform.anchorMax = Vector2.one;
             text.rectTransform.offsetMin = Vector2.zero;
             text.rectTransform.offsetMax = Vector2.zero;
-            text.color = Color.black;
+            text.color = GameTheme.Background;
             return go.AddComponent<CardView>();
         }
 
@@ -1249,22 +1249,22 @@ namespace Alzheimer.Client.UI
             rect.anchorMin = rect.anchorMax = anchor;
             rect.sizeDelta = SeatLayoutCalculator.PileCardSize;
             var image = go.AddComponent<Image>();
-            image.color = name == "Draw Pile" ? new Color(0.08f, 0.15f, 0.23f) : new Color(0.98f, 0.96f, 0.90f);
+            image.color = name == "Draw Pile" ? GameTheme.Background : GameTheme.Card;
             var border = go.AddComponent<Outline>();
-            border.effectColor = new Color(0.78f, 0.65f, 0.40f);
+            border.effectColor = GameTheme.Reward;
             border.effectDistance = new Vector2(2f, -2f);
             var text = CreateText(go.transform, "PileLabel", label, 30);
             text.rectTransform.anchorMin = Vector2.zero;
             text.rectTransform.anchorMax = Vector2.one;
             text.rectTransform.offsetMin = Vector2.zero;
             text.rectTransform.offsetMax = Vector2.zero;
-            text.color = name == "Draw Pile" ? Color.white : Color.black;
+            text.color = name == "Draw Pile" ? GameTheme.Card : GameTheme.Background;
             text.rectTransform.anchorMin = text.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             text.rectTransform.pivot = new Vector2(0.5f, 1f);
             text.rectTransform.anchoredPosition = new Vector2(0f, -12f);
             text.rectTransform.sizeDelta = new Vector2(200f, 50f);
             text.fontSize = 22;
-            text.color = new Color(0.77f, 0.86f, 0.82f);
+            text.color = GameTheme.Surface;
             return text;
         }
 
@@ -1294,7 +1294,7 @@ namespace Alzheimer.Client.UI
             text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.fontSize = fontSize;
             text.alignment = TextAnchor.MiddleCenter;
-            text.color = Color.white;
+            text.color = GameTheme.Card;
             text.raycastTarget = false;
             text.supportRichText = false;
             return text;
@@ -1308,12 +1308,12 @@ namespace Alzheimer.Client.UI
             rect.anchorMin = rect.anchorMax = anchor;
             rect.sizeDelta = new Vector2(520f, 112f);
             var image = go.AddComponent<Image>();
-            image.color = new Color(0.16f, 0.38f, 0.58f);
+            image.color = GameTheme.Accent;
             var button = go.AddComponent<Button>();
             ButtonAppearance.Apply(button);
             button.onClick.AddListener(action);
             var text = CreateText(go.transform, "Label", label, fontSize);
-            text.color = new Color(.12f, .10f, .025f);
+            text.color = GameTheme.Background;
             text.rectTransform.anchorMin = Vector2.zero;
             text.rectTransform.anchorMax = Vector2.one;
             text.rectTransform.offsetMin = Vector2.zero;

@@ -33,6 +33,8 @@ namespace Alzheimer.Client.UI
             _image = GetComponent<Image>();
             if (_button == null)
                 throw new InvalidOperationException("CardView requires a Button component.");
+            // Card faces keep their suit ink and cream/navy surface in every input state.
+            _button.transition = Selectable.Transition.None;
             _artwork = new PlayingCardArtwork(transform);
             if (_label != null)
                 _label.gameObject.SetActive(false);
@@ -81,7 +83,7 @@ namespace Alzheimer.Client.UI
         {
             IsSelected = selected;
             if (_image != null)
-                _image.color = IsRevealed ? new Color(0.98f, 0.96f, 0.90f) : new Color(0.07f, 0.13f, 0.21f);
+                _image.color = IsRevealed ? GameTheme.Card : GameTheme.Background;
             _artwork?.SetSelected(selected);
         }
 
@@ -140,7 +142,7 @@ namespace Alzheimer.Client.UI
             rect.offsetMin = new Vector2(8f, 8f);
             rect.offsetMax = new Vector2(-8f, -8f);
             var image = frame.GetComponent<Image>();
-            image.color = new Color(1f, 1f, 1f, 0.025f);
+            image.color = GameTheme.Alpha(GameTheme.Card, 0.025f);
             image.raycastTarget = false;
             _border = frame.GetComponent<Outline>();
             _border.useGraphicAlpha = false;
@@ -150,7 +152,7 @@ namespace Alzheimer.Client.UI
             _bottom.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 180f);
             _center = AddLabel(parent, "SuitPips", new Vector2(0.26f, 0.18f), new Vector2(0.74f, 0.82f), 31);
             _back = AddLabel(parent, "CardBackPattern", new Vector2(0.10f, 0.06f), new Vector2(0.90f, 0.94f), 25);
-            _back.color = new Color(0.58f, 0.73f, 0.74f);
+            _back.color = GameTheme.Surface;
             _back.text = "◇ ◇ ◇\n◇ ◇ ◇\n◇ ◇ ◇\n◇ ◇ ◇\n◇ ◇ ◇";
             SetSelected(false);
             Hide();
@@ -159,7 +161,7 @@ namespace Alzheimer.Client.UI
         public void SetSelected(bool selected)
         {
             _border.effectColor = selected
-                ? new Color(1f, 0.78f, 0.30f) : new Color(0.69f, 0.64f, 0.49f);
+                ? GameTheme.Reward : GameTheme.Accent;
             _border.effectDistance = selected ? new Vector2(5f, -5f) : new Vector2(2f, -2f);
         }
 
@@ -177,7 +179,7 @@ namespace Alzheimer.Client.UI
             var suitCode = parts.Length > 1 ? parts[1] : "";
             var suit = suitCode switch { "H" => "♥", "D" => "♦", "C" => "♣", "S" => "♠", _ => "★" };
             var ink = suitCode == "H" || suitCode == "D"
-                ? new Color(0.70f, 0.12f, 0.17f) : new Color(0.08f, 0.11f, 0.16f);
+                ? GameTheme.DangerInk : GameTheme.Background;
             _top.color = _bottom.color = _center.color = ink;
             _top.text = _bottom.text = (rank == "Joker" ? "★" : rank) + "\n" + suit;
             _center.fontSize = 34;

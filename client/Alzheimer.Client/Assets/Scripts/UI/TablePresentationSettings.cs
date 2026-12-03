@@ -32,27 +32,43 @@ namespace Alzheimer.Client.UI
         public static float Ease(float value) => value * value * (3f - 2f * value);
     }
 
+    // Labels are separate graphics in uGUI; colour them as interactability changes.
+    internal sealed class ButtonLabelTheme : MonoBehaviour
+    {
+        public bool Secondary;
+        private void LateUpdate()
+        {
+            var button = GetComponent<Button>();
+            var label = GetComponentInChildren<Text>();
+            if (label != null)
+                label.color = !button.IsInteractable() ? GameTheme.DisabledText
+                    : Secondary ? GameTheme.Card : GameTheme.Background;
+        }
+    }
+
     internal static class ButtonAppearance
     {
-        public static void Apply(Button button)
+        public static void Apply(Button button, bool secondary = false, bool danger = false)
         {
             var image = button.GetComponent<Image>();
             image.color = Color.white;
             button.targetGraphic = image;
             button.transition = Selectable.Transition.ColorTint;
             var colors = button.colors;
-            colors.normalColor = new Color(1f, .78f, .12f);
-            colors.highlightedColor = new Color(1f, .9f, .38f);
+            colors.normalColor = secondary ? GameTheme.Background : danger ? GameTheme.Danger : GameTheme.Accent;
+            colors.highlightedColor = secondary ? GameTheme.Background : danger ? Color.Lerp(GameTheme.Danger, GameTheme.Card, .15f) : GameTheme.Hover;
             colors.selectedColor = colors.highlightedColor;
-            colors.pressedColor = new Color(.78f, .55f, .05f);
-            colors.disabledColor = new Color(.12f, .17f, .19f, .55f);
+            colors.pressedColor = secondary ? GameTheme.Background : danger ? Color.Lerp(GameTheme.Danger, GameTheme.Background, .15f) : GameTheme.Pressed;
+            colors.disabledColor = GameTheme.Disabled;
             colors.fadeDuration = .08f;
             button.colors = colors;
-            var outline = button.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(1f, .91f, .52f, .7f);
+            var labelState = button.GetComponent<ButtonLabelTheme>() ?? button.gameObject.AddComponent<ButtonLabelTheme>();
+            labelState.Secondary = secondary;
+            var outline = button.GetComponent<Outline>() ?? button.gameObject.AddComponent<Outline>();
+            outline.effectColor = GameTheme.Alpha(GameTheme.Reward, 0.7f);
             outline.effectDistance = new Vector2(2f, -2f);
-            var shadow = button.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, .6f);
+            var shadow = button.GetComponent<Shadow>() ?? button.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = GameTheme.Alpha(GameTheme.Background, 0.6f);
             shadow.effectDistance = new Vector2(0f, -5f);
         }
     }

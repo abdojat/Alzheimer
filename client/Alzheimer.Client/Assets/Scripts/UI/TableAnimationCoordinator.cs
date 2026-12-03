@@ -31,7 +31,7 @@ namespace Alzheimer.Client.UI
             _layer.offsetMin = _layer.offsetMax = Vector2.zero;
             _banner = RoundTableLayout.Label(_layer, "CallBanner", 32);
             _banner.rectTransform.sizeDelta = new Vector2(650, 90);
-            _banner.color = new Color(1f, .88f, .48f);
+            _banner.color = GameTheme.Reward;
             _banner.gameObject.SetActive(false);
         }
 

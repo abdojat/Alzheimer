@@ -1,5 +1,76 @@
 # Alzheimer — implementation roadmap and verified status
 
+
+## Release v1.3.0 and phone installation - 2026-12-04
+
+Web package and Android app version are now 1.3.0; Android version code is 3.
+Built with Unity 6000.6.10f1 using the existing Android ARM64 IL2CPP development
+build configuration. Command: Unity `-batchmode -nographics -quit -projectPath
+client/Alzheimer.Client -executeMethod Alzheimer.Client.Editor.BuildAndroid.Build
+-output <absolute artifacts/Alzheimer-v1.3.0-android-arm64.apk>
+-logFile <absolute artifacts/release-v1.3.0-build.log>` completed successfully.
+Web `npm run test` (38 tests) and `npm run build` passed again after versioning.
+The theme validation below applies to this source; only version metadata changed.
+
+Installed the versioned APK on the connected 2502FRA65G phone with
+`adb -s <device> install -r artifacts/Alzheimer-v1.3.0-android-arm64.apk`:
+Success. `adb shell dumpsys package com.yourstudio.alzheimer` confirmed version
+1.3.0/code 3. `adb shell am start -n
+com.yourstudio.alzheimer/com.unity3d.player.UnityPlayerActivity` succeeded;
+the activity remained foreground with a running process. Captured and inspected
+`artifacts/release-v1.3.0-phone.png`: the new navy/ice/gold landscape main menu
+renders. The sampled app-process launch log contained no fatal exception.
+The menu reports server connection retries; no live multiplayer or touch session
+was performed. Source and versioned APK are prepared for GitHub release v1.3.0.
+
+
+## Blue-retro colour theme - 2026-12-04
+
+Replaced the browser and Unity runtime UI colours with reusable palette tokens
+in `web/src/index.css` and `Assets/Scripts/UI/GameTheme.cs`. Covers menus,
+settings, inputs, navigation, cards, card motion, table surfaces, player badges,
+dialogs, results, deadlines, penalties and button interaction/disabled states.
+Browser light/dark appearance remains available. Dark ink derived from penalty
+red improves red-suit readability on cream cards. Disabled controls retain the
+requested muted palette. Existing layouts, networking and game rules are intact.
+
+The new vector emblem is used by browser branding/favicon and rendered to the
+new Unity launcher source; original artwork is retained as an unused asset.
+Regenerate with `cd web; node scripts/generate-theme-icon.mjs`, then Unity menu
+`Alzheimer/Android/Configure Launcher Icons` (or execute
+`Alzheimer.Client.Editor.AndroidLauncherIcons.Configure` in batch mode).
+Existing adaptive icon asset GUIDs are preserved. Legacy fallback icons are
+produced from the same new source by the existing Android build hook.
+
+Executed validation:
+
+- `dotnet run --project tests/Alzheimer.SmokeTests`: 1,869 assertions passed.
+- `cd web; npm run test`: 38 tests passed; `npm run typecheck` and
+  `npm run build` passed.
+- `cd web; npm run test:e2e`: all eight browser scenarios passed, including
+  authoritative gameplay, J/Q/K/reactions, lobby and 2-10 player layouts.
+- `cd web; npx playwright test e2e/theme.spec.ts`: both light/dark checks passed;
+  checks enabled/hover/pressed/disabled colours and surface contrast >=4.5:1.
+  Light/dark lobby and desktop table screenshots were inspected.
+- Unity 6000.6.10f1 `-batchmode -nographics -projectPath client/Alzheimer.Client
+  -runTests -testPlatform PlayMode -testResults <absolute artifacts/theme-unity-results.xml>
+  -logFile <absolute artifacts/theme-unity.log>`: 49 passed, zero failed,
+  two opt-in skips. Existing colour assertions were updated for the new palette.
+- Unity `-executeMethod Alzheimer.Client.Editor.AndroidLauncherIcons.Configure`:
+  completed successfully; launcher validation passed.
+- Unity 6000.6.10f1 `-batchmode -nographics -quit -projectPath
+  client/Alzheimer.Client -executeMethod Alzheimer.Client.Editor.BuildAndroid.Build
+  -output <absolute artifacts/Alzheimer-blue-retro.apk>
+  -logFile <absolute artifacts/theme-android-build.log>`: development Android
+  build succeeded, including launcher/legacy fallback icon validation.
+
+Colour audit: browser source colour literals occur only in the palette block;
+Unity presentation colour literals are centralized, apart from neutral white
+sprite alpha masks and the white base required for uGUI colour multiplication.
+Old raster artwork and serialized scene camera values remain preserved;
+runtime cameras are assigned the theme background before displaying the UI.
+Physical-device appearance and touch acceptance have not been repeated.
+
 ## Browser hands without scrolling - 2026-12-04
 
 Browser seat hands, mobile hand panels, King selection and results now shrink

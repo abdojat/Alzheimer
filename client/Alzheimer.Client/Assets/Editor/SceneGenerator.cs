@@ -1,3 +1,4 @@
+using Alzheimer.Client.UI;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.SceneManagement;
@@ -58,7 +59,7 @@ namespace Alzheimer.Client.Editor
             cameraObject.tag = "MainCamera";
             var camera = cameraObject.AddComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.035f, 0.055f, 0.09f);
+            camera.backgroundColor = GameTheme.Background;
             camera.orthographic = true;
             camera.orthographicSize = 5f;
             camera.nearClipPlane = 0.3f;

@@ -26,7 +26,7 @@ namespace Alzheimer.Client.UI
             _dragPreview.sizeDelta = ((RectTransform)_card.transform).rect.size;
             var image = go.GetComponent<UnityEngine.UI.Image>();
             image.raycastTarget = false;
-            image.color = new Color(.07f, .13f, .21f);
+            image.color = GameTheme.Background;
             new PlayingCardArtwork(go.transform).Hide();
             OnDrag(data);
         }

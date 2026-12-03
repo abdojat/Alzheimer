@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ALZHEIMER blue card table">
+<style>:root{--navy:#1E2A44;--blue:#6FAFE7;--ice:#DCEEFF;--cream:#FFF8EE;--gold:#D9B65D}</style>
+<rect width="512" height="512" rx="100" fill="var(--navy)"/>
+<ellipse cx="256" cy="265" rx="221" ry="193" fill="var(--blue)" stroke="var(--gold)" stroke-width="10"/>
+<ellipse cx="256" cy="265" rx="202" ry="174" fill="var(--navy)" stroke="var(--ice)" stroke-dasharray="5 7"/>
+<g transform="rotate(-17 214 260)"><rect x="111" y="130" width="155" height="235" rx="18" fill="var(--blue)" stroke="var(--cream)" stroke-width="8"/><rect x="124" y="143" width="129" height="209" rx="12" fill="none" stroke="var(--navy)" stroke-dasharray="6 5"/><path d="m188 199 32 48-32 48-32-48z" fill="var(--navy)"/></g>
+<g transform="rotate(12 302 264)"><rect x="239" y="146" width="155" height="235" rx="18" fill="var(--cream)" stroke="var(--navy)" stroke-width="5"/><text x="254" y="188" fill="var(--navy)" font-family="Georgia,serif" font-size="37" font-weight="bold">A</text><path d="m316 213 41 54-41 54-41-54z" fill="var(--gold)"/><text x="359" y="365" fill="var(--navy)" font-family="Georgia,serif" font-size="37" font-weight="bold">A</text></g>
+<path d="M94 98h30m-15-15v30M391 408h28m-14-14v28" stroke="var(--gold)" stroke-width="6" stroke-linecap="round"/>
+</svg>

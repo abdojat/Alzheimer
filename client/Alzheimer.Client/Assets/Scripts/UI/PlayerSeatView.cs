@@ -50,7 +50,7 @@ namespace Alzheimer.Client.UI
             var active = view.ActivePlayerId == PlayerId;
             _active = active;
             _local = local;
-            _outline.effectColor = active ? new Color(1f, .8f, .3f) : local ? new Color(.3f,.7f,.6f) : Color.clear;
+            _outline.effectColor = active ? GameTheme.Reward : local ? GameTheme.Success : Color.clear;
             _name.rectTransform.anchorMin = new Vector2(0f, local ? 0f : .7f);
             _name.rectTransform.anchorMax = new Vector2(1f, local ? .3f : 1f);
             Hand.anchorMin = new Vector2(0f, local ? .32f : 0f);
@@ -61,8 +61,8 @@ namespace Alzheimer.Client.UI
                 + (view.CallerId == PlayerId ? " · ALZHEIMER" : "")
                 + $"\n{player.HandCount} cards · {player.CumulativeScore} pts"
                 + (player.RoundPenaltyPoints > 0 ? $" · +{player.RoundPenaltyPoints}" : "");
-            _badge.color = active ? new Color(0.35f, 0.38f, 0.12f, 0.85f)
-                : local ? new Color(0.05f, 0.35f, 0.32f, 0.8f) : new Color(0.02f, 0.14f, 0.15f, 0.65f);
+            _badge.color = active ? GameTheme.Alpha(GameTheme.Background, 0.95f)
+                : local ? GameTheme.Alpha(GameTheme.Background, 0.9f) : GameTheme.Alpha(GameTheme.Background, 0.65f);
             Reconcile(player.HandCount, selectable, selected);
         }
 
@@ -70,7 +70,7 @@ namespace Alzheimer.Client.UI
         {
             if (!_active || _outline == null) return;
             var alpha = TablePresentationSettings.ReducedMotion ? 1f : .65f + .35f * Mathf.Sin(Time.unscaledTime * 3f);
-            _outline.effectColor = new Color(1f, .8f, .3f, alpha);
+            _outline.effectColor = GameTheme.Alpha(GameTheme.Reward, alpha);
         }
 
         public void Reconcile(int count, bool selectable, Action<CardView> selected)

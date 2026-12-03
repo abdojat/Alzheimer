@@ -83,6 +83,7 @@ namespace Alzheimer.Client.UI
         {
             if (Camera.main != null)
             {
+                Camera.main.backgroundColor = GameTheme.Background;
                 if (Object.FindAnyObjectByType<AudioListener>() == null) Camera.main.gameObject.AddComponent<AudioListener>();
                 return;
             }
@@ -90,7 +91,7 @@ namespace Alzheimer.Client.UI
             var camera = cameraObject.AddComponent<Camera>();
             cameraObject.AddComponent<AudioListener>();
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.035f, 0.055f, 0.09f);
+            camera.backgroundColor = GameTheme.Background;
             camera.orthographic = true;
         }
 

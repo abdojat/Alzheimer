@@ -1,3 +1,13 @@
+Release v1.3.0 (2026-12-04): blue-retro styling across web and Android,
+matching launcher artwork and reusable theme tokens. Android version code 3.
+The versioned ARM64 development APK was installed and launched on the connected
+phone; main-menu appearance was inspected. See the roadmap for validation.
+
+Blue-retro theme (2026-12-04): browser and Android UI now share the navy,
+blue, ice and cream palette, with semantic penalty, success and reward colours.
+Reusable tokens live in `web/src/index.css` and Unity `GameTheme.cs`.
+Layouts and gameplay remain unchanged. See the roadmap for validation evidence.
+
 Mobile results and visible hands (2026-12-03): round results now show a score
 table and face-up cards for each player. Local Android cards match the 126x176
 draw-pile size when they fit; wider hands scale down with gaps so every card

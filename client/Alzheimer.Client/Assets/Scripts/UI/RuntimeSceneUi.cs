@@ -18,7 +18,7 @@ namespace Alzheimer.Client.UI
             var rect = (RectTransform)overlay.transform;
             rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
             rect.offsetMin = rect.offsetMax = Vector2.zero;
-            overlay.GetComponent<UnityEngine.UI.Image>().color = new Color(0, 0, 0, .7f);
+            overlay.GetComponent<UnityEngine.UI.Image>().color = GameTheme.Alpha(GameTheme.Background, 0.7f);
             var dismiss = overlay.GetComponent<UnityEngine.UI.Button>();
             dismiss.transition = UnityEngine.UI.Selectable.Transition.None;
             dismiss.onClick.AddListener(() => overlay.SetActive(false));
@@ -27,7 +27,7 @@ namespace Alzheimer.Client.UI
             var bounds = (RectTransform)panel.transform;
             bounds.anchorMin = new Vector2(.22f, .26f); bounds.anchorMax = new Vector2(.78f, .74f);
             bounds.offsetMin = bounds.offsetMax = Vector2.zero;
-            panel.GetComponent<UnityEngine.UI.Image>().color = new Color(.035f, .10f, .13f);
+            panel.GetComponent<UnityEngine.UI.Image>().color = GameTheme.Background;
             panel.GetComponent<UnityEngine.UI.Button>().transition = UnityEngine.UI.Selectable.Transition.None;
             var label = new GameObject("Message", typeof(RectTransform), typeof(UnityEngine.UI.Text));
             label.transform.SetParent(panel.transform, false);
@@ -35,7 +35,7 @@ namespace Alzheimer.Client.UI
             text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.fontSize = 30; text.resizeTextForBestFit = true;
             text.resizeTextMinSize = 18; text.resizeTextMaxSize = 30;
-            text.alignment = TextAnchor.MiddleCenter; text.color = Color.white;
+            text.alignment = TextAnchor.MiddleCenter; text.color = GameTheme.Card;
             text.supportRichText = false; text.raycastTarget = false;
             text.text = title + "\n\n" + message + "\n\nTap outside to close";
             var textRect = (RectTransform)label.transform;
