@@ -24,15 +24,16 @@ test("hands stay side by side on desktop and mobile, including long hands", asyn
             }, context);
             const geometry = await page.locator("#layout-fixture .hand-cards").evaluate((hand) => {
                 const boxes = Array.from(hand.children, card => card.getBoundingClientRect());
-                hand.scrollLeft = hand.scrollWidth;
                 const last = hand.lastElementChild!.getBoundingClientRect();
                 return {
                     singleRow: boxes.every(box => Math.abs(box.top - boxes[0].top) < 1),
                     separated: boxes.every((box, i) => i === 0 || box.left >= boxes[i - 1].right),
-                    lastReachable: last.right <= hand.getBoundingClientRect().right + 1,
+                    allVisible: boxes[0].left >= hand.getBoundingClientRect().left && last.right <= hand.getBoundingClientRect().right + 1,
+                    noScroll: hand.scrollWidth <= hand.clientWidth + 1,
+                    proportional: boxes.every(box => box.width > 0 && box.height > box.width),
                 };
             });
-            expect(geometry).toEqual({ singleRow: true, separated: true, lastReachable: true });
+            expect(geometry).toEqual({ singleRow: true, separated: true, allVisible: true, noScroll: true, proportional: true });
         }
     }
 });

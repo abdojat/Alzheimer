@@ -1204,11 +1204,16 @@ html[data-reduced-motion="true"] *::after {
 .mobile-hand .hand-cards,
 .result-hand .hand-cards {
     flex-wrap: nowrap;
-    overflow-x: auto;
+    overflow: visible;
     justify-content: safe center;
-    gap: 10px;
+    align-items: flex-start;
+    gap: min(10px, 1%);
 }
 .hand-cards .playing-card {
-    flex-shrink: 0;
-    touch-action: pan-x;
+    min-width: 0;
+    flex: 0 1 var(--card-w, 64px);
+    width: auto;
+    height: auto;
+    aspect-ratio: 5 / 7;
+    touch-action: none;
 }

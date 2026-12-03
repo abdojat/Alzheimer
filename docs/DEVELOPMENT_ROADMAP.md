@@ -1,5 +1,18 @@
 # Alzheimer — implementation roadmap and verified status
 
+## Browser hands without scrolling - 2026-12-04
+
+Browser seat hands, mobile hand panels, King selection and results now shrink
+cards to fit one row with gaps and no horizontal scrolling. Cards retain a
+5:7 aspect ratio; reaction dragging retains its pointer handling.
+
+Executed validation: `cd web; npx playwright test e2e/layout.spec.ts --grep
+'hands stay'` passed the 12-card layout regression in all four hand contexts at
+1280x800, 844x390 and 390x844. Checks cover a single row, separated cards,
+visible first/last cards, no scroll overflow and portrait card proportions.
+`dotnet run --project tests/Alzheimer.SmokeTests` passed all 1,869 assertions.
+No deployment or physical-device check was performed for this change.
+
 ## Side-by-side hands - 2026-12-03
 
 Browser hands now remain in a single row in seats, mobile hand panels, King
