@@ -15,6 +15,7 @@ namespace Alzheimer.Client.UI
         private Image _badge;
         private Outline _outline;
         private bool _active;
+        private bool _local;
         private RectTransform _rect;
 
         public void Initialize(string playerId)
@@ -48,6 +49,7 @@ namespace Alzheimer.Client.UI
             var done = Array.IndexOf(view.ReactionDonePlayerIds ?? Array.Empty<string>(), PlayerId) >= 0;
             var active = view.ActivePlayerId == PlayerId;
             _active = active;
+            _local = local;
             _outline.effectColor = active ? new Color(1f, .8f, .3f) : local ? new Color(.3f,.7f,.6f) : Color.clear;
             _name.rectTransform.anchorMin = new Vector2(0f, local ? 0f : .7f);
             _name.rectTransform.anchorMax = new Vector2(1f, local ? .3f : 1f);
@@ -99,9 +101,19 @@ namespace Alzheimer.Client.UI
         public void LayoutCards(int count)
         {
             var space = new Vector2(_rect.sizeDelta.x - 12f, _rect.sizeDelta.y * 0.68f);
+            if (_local)
+            {
+                var table = GetComponentInParent<RoundTableLayout>();
+                var available = table != null ? ((RectTransform)table.transform).rect.width - 40f : 550f;
+                space.x = Mathf.Max(space.x, available);
+                Hand.sizeDelta = new Vector2(space.x - _rect.sizeDelta.x,
+                    Mathf.Max(0f, 176f - _rect.sizeDelta.y * .68f));
+            }
             for (var i = 0; i < count && i < Cards.Count; i++)
             {
-                var bounds = SeatLayoutCalculator.CardRect(i, count, space);
+                var bounds = _local
+                    ? SeatLayoutCalculator.LocalCardRect(i, count, space.x)
+                    : SeatLayoutCalculator.CardRect(i, count, space);
                 var rect = (RectTransform)Cards[i].transform;
                 rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
                 Cards[i].SetLayout(bounds.center, bounds.size);

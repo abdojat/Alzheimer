@@ -1184,3 +1184,29 @@ html[data-reduced-motion="true"] *::after {
         --card-h: 34px;
     }
 }
+
+/* Keep every hand card visible, with full card faces and no horizontal scrolling. */
+:root { --pile-card-w: 65px; --pile-card-h: 91px; }
+@media (max-width: 600px) {
+    :root { --pile-card-w: 49px; --pile-card-h: 71px; }
+}
+@media (max-height: 600px) and (orientation: landscape) {
+    :root { --pile-card-w: 37px; --pile-card-h: 54px; }
+}
+.pile,
+.table-wrap .player-seat.local,
+.mobile-hand {
+    --card-w: var(--pile-card-w);
+    --card-h: var(--pile-card-h);
+}
+.hand-cards,
+.long-hand,
+.mobile-hand .hand-cards {
+    flex-wrap: wrap;
+    overflow: visible;
+    justify-content: center;
+    gap: 10px;
+}
+.hand-cards .playing-card {
+    flex-shrink: 0;
+}

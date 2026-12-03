@@ -642,29 +642,6 @@ namespace Alzheimer.Client.UI
                 ? "None"
                 : FindPlayerName(publicView, result.CallerId)));
 
-            var hands = new Dictionary<string, RoundEndHandViewV1>();
-            if (result.RevealedHands != null)
-                foreach (var hand in result.RevealedHands)
-                    if (hand != null && !string.IsNullOrEmpty(hand.PlayerId))
-                        hands[hand.PlayerId] = hand;
-
-            if (result.Scores != null)
-                foreach (var score in result.Scores)
-                {
-                    if (score == null)
-                        continue;
-
-                    text.Append(FindPlayerName(publicView, score.PlayerId))
-                        .Append(" | cards: ")
-                        .Append(FormatRoundHand(hands, score.PlayerId))
-                        .Append(" | base: ")
-                        .Append(score.BaseScore)
-                        .Append(" | round: ")
-                        .Append(score.AdjustedRoundScore)
-                        .Append(" | total: ")
-                        .AppendLine(score.CumulativeScore.ToString());
-                }
-
             if (!string.IsNullOrEmpty(result.CallerId))
             {
                 var queue = result.PendingFinalTurnPlayerIds != null && result.PendingFinalTurnPlayerIds.Length > 0
@@ -687,6 +664,17 @@ namespace Alzheimer.Client.UI
             });
             dismiss.interactable = !_submissionPending;
             AddInfoBlock(text.ToString());
+            RoundResultsPanel.AddScoreRow(_resultParent, "Player", "Base", "Round", "Total", true);
+            if (result.Scores != null)
+                foreach (var score in result.Scores)
+                    if (score != null)
+                        RoundResultsPanel.AddScoreRow(_resultParent, FindPlayerName(publicView, score.PlayerId),
+                            score.BaseScore.ToString(), score.AdjustedRoundScore.ToString(), score.CumulativeScore.ToString());
+            if (result.RevealedHands != null)
+                foreach (var hand in result.RevealedHands)
+                    if (hand != null)
+                        RoundResultsPanel.AddHand(_resultParent, FindPlayerName(publicView, hand.PlayerId),
+                            hand.Cards, FormatCard);
             _actionParent = previousParent;
         }
 
@@ -1259,7 +1247,7 @@ namespace Alzheimer.Client.UI
             go.transform.SetParent(parent, false);
             var rect = go.AddComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = anchor;
-            rect.sizeDelta = new Vector2(126f, 176f);
+            rect.sizeDelta = SeatLayoutCalculator.PileCardSize;
             var image = go.AddComponent<Image>();
             image.color = name == "Draw Pile" ? new Color(0.08f, 0.15f, 0.23f) : new Color(0.98f, 0.96f, 0.90f);
             var border = go.AddComponent<Outline>();

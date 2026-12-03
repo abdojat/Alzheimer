@@ -8,6 +8,23 @@ namespace Alzheimer.Client.Tests
 {
     public sealed class RoundTableTests
     {
+        [TestCase(1)] [TestCase(4)] [TestCase(10)] [TestCase(216)]
+        public void LocalCardsMatchPileSizeWithoutOverlap(int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var rect = SeatLayoutCalculator.LocalCardRect(i, count, 395f);
+                Assert.That(rect.width, Is.LessThanOrEqualTo(126f));
+                Assert.That(rect.xMin, Is.GreaterThanOrEqualTo(-197.501f));
+                Assert.That(rect.xMax, Is.LessThanOrEqualTo(197.501f));
+                if (count <= 4)
+                    Assert.That(SeatLayoutCalculator.LocalCardRect(i, count, 550f).size, Is.EqualTo(new Vector2(126f, 176f)));
+                if (i > 0)
+                    Assert.That(rect.xMin - SeatLayoutCalculator.LocalCardRect(i - 1, count, 395f).xMax,
+                        Is.GreaterThan(0f));
+            }
+        }
+
         [Test]
         public void ReactionDragSubmitsOnlyOnPileAndCancelsAfterStateRefresh()
         {

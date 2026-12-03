@@ -7,12 +7,62 @@ namespace Alzheimer.Client.UI
     {
         public GameObject Panel { get; private set; }
         public Transform Content { get; private set; }
+        public static void AddScoreRow(Transform parent, string player, string basis, string round, string total, bool header = false)
+        {
+            var row = new GameObject(header ? "ScoreHeader" : "ScoreRow", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            row.transform.SetParent(parent, false);
+            row.GetComponent<Image>().color = header ? new Color(.16f, .32f, .34f) : new Color(.07f, .20f, .23f);
+            row.GetComponent<LayoutElement>().preferredHeight = 54f;
+            var layout = row.GetComponent<HorizontalLayoutGroup>();
+            layout.padding = new RectOffset(12, 12, 4, 4); layout.spacing = 8;
+            layout.childControlWidth = layout.childControlHeight = true;
+            var values = new[] { player, basis, round, total };
+            for (var i = 0; i < values.Length; i++)
+            {
+                var label = RoundTableLayout.Label(row.transform, "Column" + i, 23);
+                label.text = values[i]; label.fontStyle = header ? FontStyle.Bold : FontStyle.Normal;
+                label.alignment = i == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
+                label.gameObject.AddComponent<LayoutElement>().flexibleWidth = i == 0 ? 2f : 1f;
+                label.GetComponent<LayoutElement>().minWidth = 0;
+                label.GetComponent<LayoutElement>().preferredWidth = 0;
+            }
+        }
+
+        public static void AddHand(Transform parent, string player, Alzheimer.Client.Networking.CardViewV1[] cards,
+            System.Func<Alzheimer.Client.Networking.CardViewV1, string> format)
+        {
+            var title = RoundTableLayout.Label(parent, "RevealedHandPlayer", 24);
+            title.text = player + (cards == null ? " ? not provided" : cards.Length == 0 ? " ? empty hand" : "");
+            title.gameObject.AddComponent<LayoutElement>().preferredHeight = 36f;
+            if (cards == null) return;
+            const int columns = 6;
+            for (var start = 0; start < cards.Length; start += columns)
+            {
+                var row = new GameObject("RevealedHandCards", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+                row.transform.SetParent(parent, false);
+                row.GetComponent<LayoutElement>().preferredHeight = SeatLayoutCalculator.PileCardSize.y;
+                var layout = row.GetComponent<HorizontalLayoutGroup>();
+                layout.spacing = 10; layout.childControlWidth = layout.childControlHeight = true;
+                layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+                for (var i = start; i < cards.Length && i < start + columns; i++)
+                {
+                    var go = new GameObject("RevealedCard", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+                    go.transform.SetParent(row.transform, false);
+                    var size = go.GetComponent<LayoutElement>();
+                    size.preferredWidth = SeatLayoutCalculator.PileCardSize.x;
+                    size.preferredHeight = SeatLayoutCalculator.PileCardSize.y;
+                    var card = go.AddComponent<CardView>(); card.Initialize(i);
+                    card.Reveal(format(cards[i])); card.SetInteractable(false);
+                }
+            }
+        }
+
         public void Initialize(Transform parent)
         {
             Panel = new GameObject("RoundResultsOverlay", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
             Panel.transform.SetParent(parent, false);
             var rect = (RectTransform)Panel.transform;
-            rect.anchorMin = new Vector2(.10f, .13f); rect.anchorMax = new Vector2(.73f, .86f);
+            rect.anchorMin = new Vector2(.10f, .13f); rect.anchorMax = new Vector2(.90f, .86f);
             rect.offsetMin = rect.offsetMax = Vector2.zero;
             Panel.GetComponent<Image>().color = new Color(.025f,.10f,.13f,.98f);
             Panel.AddComponent<RectMask2D>();

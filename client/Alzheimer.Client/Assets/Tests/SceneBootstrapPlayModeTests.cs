@@ -527,8 +527,18 @@ namespace Alzheimer.Client.Tests
                 Assert.That(details, Is.Not.Null);
                 var resultsText = details.GetComponent<Text>().text;
                 Assert.That(resultsText, Does.Contain("Caller: Guest"));
-                Assert.That(resultsText, Does.Contain("base: 4 | round: 8 | total: 8"));
-                Assert.That(resultsText, Does.Contain("4 H"));
+                var header = root.GetComponentsInChildren<HorizontalLayoutGroup>(true);
+                Assert.That(System.Array.Exists(header, row => row.name == "ScoreHeader"), Is.True);
+                var rows = System.Array.FindAll(header, row => row.name == "ScoreRow" && row.gameObject.activeSelf);
+                Assert.That(rows.Length, Is.EqualTo(2));
+                Assert.That(rows[0].transform.Find("Column0").GetComponent<Text>().text, Is.EqualTo("Host"));
+                Assert.That(rows[0].transform.Find("Column1").GetComponent<Text>().text, Is.EqualTo("4"));
+                Assert.That(rows[0].transform.Find("Column2").GetComponent<Text>().text, Is.EqualTo("8"));
+                Assert.That(rows[0].transform.Find("Column3").GetComponent<Text>().text, Is.EqualTo("8"));
+                var revealed = System.Array.Find(root.GetComponentsInChildren<CardView>(true), c => c.name == "RevealedCard");
+                Assert.That(revealed, Is.Not.Null);
+                Assert.That(revealed.IsRevealed, Is.True);
+                Assert.That(revealed.transform.Find("TopCorner").GetComponent<Text>().text, Does.Contain("4"));
                 Assert.That(resultsText, Does.Contain("Final-turn order: Guest"));
                 Assert.That(resultsText, Does.Contain("Match winners: Host -> Guest"));
 

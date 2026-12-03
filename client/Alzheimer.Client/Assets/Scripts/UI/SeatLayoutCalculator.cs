@@ -26,6 +26,19 @@ namespace Alzheimer.Client.UI
                 Mathf.Min(210f, size.y * (count >= 8 ? 0.17f : 0.25f)));
         }
 
+        public static readonly Vector2 PileCardSize = new Vector2(126f, 176f);
+
+        public static Rect LocalCardRect(int index, int count, float width)
+        {
+            if (index < 0 || index >= count) throw new ArgumentOutOfRangeException(nameof(index));
+            var gap = Mathf.Min(10f, width / (count * 2f));
+            var cardWidth = Mathf.Min(PileCardSize.x, (width - gap * (count - 1)) / count);
+            var height = cardWidth * PileCardSize.y / PileCardSize.x;
+            var step = cardWidth + gap;
+            return new Rect(-((count - 1) * step + cardWidth) / 2f + index * step,
+                -height / 2f, cardWidth, height);
+        }
+
         public static Rect CardRect(int index, int count, Vector2 space)
         {
             if (index < 0 || index >= count) throw new ArgumentOutOfRangeException(nameof(index));
