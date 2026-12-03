@@ -174,6 +174,17 @@ Manual LAN follow-up:
 - The APK was installed with `adb install -r`, launched on device `2502FRA65G`, remained the foreground `UnityPlayerActivity`, rendered the main menu in portrait, and emitted no fatal Android exception during the launch check.
 - Live server connection, touch interaction, and two-client gameplay remain unverified.
 
+### Main consolidation (2026-12-03)
+
+- Merged `feat/p3b2-live-multiplayer-validation` into `main` without conflicts in commit `67a1e25`, preserving all feature commits. No gameplay rules changed.
+- `dotnet run --project tests/Alzheimer.SmokeTests`: 1,869 assertions passed.
+- `dotnet run --project tests/Alzheimer.Server.IntegrationTests -c Release --artifacts-path "$env:TEMP/Alzheimer-merge-dotnet"`: 216 assertions passed. Separate artifacts avoided a file lock from an already-running server; the initial ordinary Release attempt encountered that lock.
+- `dotnet build server/Alzheimer.Server -c Release --artifacts-path "$env:TEMP/Alzheimer-merge-dotnet"`: passed, zero warnings/errors.
+- `dotnet build client/Alzheimer.Client/Alzheimer.Client.slnx -c Release`: passed, 22 existing DTO compiler/serialization warnings, zero errors.
+- Unity 6000.6.10f1 launched with `-batchmode -nographics -projectPath D:/Users/abdal/Desktop/Alzheimer/client/Alzheimer.Client -runTests -testPlatform PlayMode -testResults <TEMP>/Alzheimer-main-merge-tests.xml -logFile <TEMP>/Alzheimer-main-merge-unity.log`: 22 passed, zero failed, two skipped (live transport URL unset and opt-in manual-device harness). Actual XML was inspected. Automatic approval review rejected a follow-up command configuring the live-server environment variable; that rerun was not executed.
+- `./client/Alzheimer.Client/build-android.ps1 -UnityExe 'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe'`: passed; generated `builds/android/Alzheimer.apk`, ARM64 IL2CPP development build. APK remains a local ignored build artifact.
+- `/health` on the existing local server returned `status: ok`. Device install/touch/gameplay and remaining live multiplayer edge cases were not repeated; existing pending acceptance items remain open.
+
 ## Update policy
 
 Latest P3B-2 validation follow-up (2026-12-03): actual interactive Unity Test Runner

@@ -1,5 +1,11 @@
 # Alzheimer — Development Starter
 
+Main consolidation (2026-12-03): merged the P3B-2 landscape/client validation branch.
+Fresh checks passed: 1,869 core assertions, 216 SignalR integration assertions,
+server build, generated client C# build, Unity Play Mode (22 passed, 0 failed,
+2 opt-in skips), and the Android ARM64 IL2CPP development build. Device gameplay
+was not repeated. See the roadmap consolidation record for commands and limits.
+
 A starter implementation for the customized Alzheimer multiplayer card game. Includes:
 
 - The confirmed v1.1 rulebook under `docs/`.
