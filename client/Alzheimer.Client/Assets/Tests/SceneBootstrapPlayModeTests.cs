@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -422,7 +422,7 @@ namespace Alzheimer.Client.Tests
         }
 
         [Test]
-        public void TenCardHandUsesScrollableFaceDownCardViews()
+        public void TenCardHandReusesFaceDownSpatialCardViews()
         {
             var root = new GameObject("TenCardHand", typeof(RectTransform));
             var screen = root.AddComponent<GameTableScreen>();
@@ -438,19 +438,17 @@ namespace Alzheimer.Client.Tests
                     view.OwnHand[index] = new CardSlotViewV1 { HandIndex = index };
                 InvokePrivate(screen, "RenderHand", view);
 
-                var scroll = root.GetComponentInChildren<ScrollRect>();
-                Assert.That(scroll, Is.Not.Null);
-                Assert.That(scroll.horizontal, Is.True);
-                Assert.That(scroll.content.childCount, Is.EqualTo(10));
-                foreach (var card in scroll.content.GetComponentsInChildren<CardView>())
-                    Assert.That(card.IsRevealed, Is.False);
-
-                var replacedCards = scroll.content.GetComponentsInChildren<CardView>();
+                var cards = GetPrivateField<List<CardView>>(screen, "_cards");
+                Assert.That(cards.Count, Is.EqualTo(10));
+                var original = cards.ToArray();
+                foreach (var card in cards) Assert.That(card.IsRevealed, Is.False);
                 InvokePrivate(screen, "RenderHand", view);
-                foreach (var card in replacedCards)
-                    Assert.That(card.gameObject.activeSelf, Is.False,
-                        "Replaced cards must stop rendering and accepting input before deferred destruction.");
-                Assert.That(scroll.content.GetComponentsInChildren<CardView>(), Has.Length.EqualTo(10));
+                for (var i = 0; i < original.Length; i++)
+                {
+                    Assert.That(cards[i], Is.SameAs(original[i]), "Snapshots reuse card views.");
+                    Assert.That(cards[i].gameObject.activeSelf, Is.True);
+                    Assert.That(cards[i].CardIndex, Is.EqualTo(i));
+                }
             }
             finally
             {
@@ -624,6 +622,7 @@ namespace Alzheimer.Client.Tests
                 screen.Initialize(root);
                 var view = new PlayerGameViewV1
                 {
+                    Public = CreatePublicView(GamePhaseV1.AwaitingDraw),
                     OwnHand = new[]
                     {
                         new CardSlotViewV1

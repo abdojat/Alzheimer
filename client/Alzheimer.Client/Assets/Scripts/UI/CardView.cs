@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -6,6 +6,9 @@ namespace Alzheimer.Client.UI
 {
     public sealed class CardView : MonoBehaviour
     {
+        public string PlayerId { get; private set; }
+        public void BindPlayer(string playerId) { PlayerId = playerId; }
+
         public int CardIndex { get; private set; }
         public bool IsSelected { get; private set; }
         public bool IsRevealed { get; private set; }

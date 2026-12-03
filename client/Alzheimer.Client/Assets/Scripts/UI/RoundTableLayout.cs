@@ -1,0 +1,121 @@
+﻿using System;
+using System.Collections.Generic;
+using Alzheimer.Client.Networking;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Alzheimer.Client.UI
+{
+    public sealed class RoundTableLayout : MonoBehaviour
+    {
+        public readonly Dictionary<string, PlayerSeatView> Seats = new Dictionary<string, PlayerSeatView>();
+        private RectTransform _rect;
+        private PublicGameViewV1 _view;
+        private string _localId;
+        private Vector2 _lastSize;
+        private static Sprite _oval;
+        public static Sprite OvalSprite
+        {
+            get
+            {
+                if (_oval != null) return _oval;
+                const int size = 128;
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                var pixels = new Color[size * size];
+                for (var y = 0; y < size; y++)
+                    for (var x = 0; x < size; x++)
+                    {
+                        var distance = new Vector2(x - 63.5f, y - 63.5f).magnitude;
+                        pixels[y * size + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(63f - distance));
+                    }
+                texture.SetPixels(pixels);
+                texture.Apply(false, true);
+                _oval = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+                return _oval;
+            }
+        }
+
+        public void Initialize()
+        {
+            _rect = (RectTransform)transform;
+            Surface("GoldenRim", new Vector2(0.035f, 0.04f), new Vector2(0.965f, 0.96f), new Color(0.65f, 0.40f, 0.16f));
+            Surface("EmeraldFelt", new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.94f), new Color(0.035f, 0.34f, 0.27f));
+            Surface("FeltHighlight", new Vector2(0.10f, 0.12f), new Vector2(0.90f, 0.88f), new Color(0.07f, 0.40f, 0.31f, 0.45f));
+        }
+
+        public void Render(PublicGameViewV1 view, string localId, Action<CardView> selected, bool targetable)
+        {
+            _view = view;
+            _localId = localId;
+            if (view?.Players == null || view.Players.Length < 2) return;
+            var present = new HashSet<string>();
+            foreach (var player in view.Players)
+            {
+                present.Add(player.PlayerId);
+                if (!Seats.TryGetValue(player.PlayerId, out var seat))
+                {
+                    var go = new GameObject("Seat_" + player.PlayerId, typeof(RectTransform));
+                    go.transform.SetParent(transform, false);
+                    seat = go.AddComponent<PlayerSeatView>();
+                    seat.Initialize(player.PlayerId);
+                    Seats.Add(player.PlayerId, seat);
+                }
+                seat.gameObject.SetActive(true);
+                seat.Render(player, view, player.PlayerId == localId, targetable && player.PlayerId != localId, selected);
+            }
+            foreach (var pair in Seats)
+                if (!present.Contains(pair.Key)) pair.Value.gameObject.SetActive(false);
+            Layout();
+        }
+
+        private void LateUpdate()
+        {
+            if (_rect.rect.size != _lastSize) Layout();
+        }
+
+        private void Layout()
+        {
+            _lastSize = _rect.rect.size;
+            if (_view?.Players == null || _view.Players.Length < 2) return;
+            var count = _view.Players.Length;
+            var localIndex = Array.FindIndex(_view.Players, p => p.PlayerId == _localId);
+            if (localIndex < 0) localIndex = 0;
+            for (var i = 0; i < count; i++)
+            {
+                var player = _view.Players[i];
+                var seat = Seats[player.PlayerId];
+                var rect = (RectTransform)seat.transform;
+                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+                rect.sizeDelta = SeatLayoutCalculator.SeatSize(count, _lastSize);
+                rect.anchoredPosition = SeatLayoutCalculator.Position(SeatLayoutCalculator.RelativeIndex(i, localIndex, count), count, _lastSize);
+                seat.LayoutCards(player.HandCount);
+            }
+        }
+
+        private void Surface(string name, Vector2 min, Vector2 max, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(transform, false);
+            var image = go.GetComponent<Image>();
+            image.sprite = OvalSprite;
+            image.color = color;
+            image.raycastTarget = false;
+            var rect = image.rectTransform;
+            rect.anchorMin = min; rect.anchorMax = max;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
+        public static Text Label(Transform parent, string name, int size)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Text));
+            go.transform.SetParent(parent, false);
+            var text = go.GetComponent<Text>();
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.fontSize = size; text.color = Color.white;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.raycastTarget = false;
+            text.supportRichText = false;
+            return text;
+        }
+    }
+}

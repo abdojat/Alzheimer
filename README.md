@@ -1,4 +1,4 @@
-# Alzheimer — Development Starter
+﻿# Alzheimer — Development Starter
 
 Main consolidation (2026-12-03): merged the P3B-2 landscape/client validation branch.
 Fresh checks passed: 1,869 core assertions, 216 SignalR integration assertions,
@@ -275,3 +275,22 @@ The current implementation status and P1/P2A/P2B/P2C acceptance boundaries are t
 - Server-side absolute UTC deadlines govern ability/reaction timers; clients only display them. The core engine enforces both P2A ability and P2B reaction deadlines.
 - Persist a match state transition/event log before adding real-money or ranked play. Do not rely on Unity physics/network sync for this card game.
 - Confirm all special edge cases against `docs/Alzheimer_Card_Game_Rules_v1.1.md`. P1–P2C are implemented in the pure C# engine; server gameplay/networking is implemented and integration-tested; live Unity multiplayer validation remains outstanding.
+
+
+### Round-table redesign ? Milestone A (2026-12-03)
+
+Branch: `feat/unity-round-table-animations`. Spatial oval table and reusable
+`RoundTableLayout`, `PlayerSeatView`, and `SeatLayoutCalculator` now render all
+public hand positions around a uniformly spaced ellipse. The local stable player
+ID rotates presentation to the bottom without changing authoritative order.
+Cards remain upright and hidden; local temporary reveals reuse the existing
+private projection. Variable hands overlap within their seat and impose no rule limit.
+
+Actual checks: Unity 6000.6.10f1 interactive Play Mode, 34 passed / 0 failed /
+2 intentional skips (live URL unset; manual-device harness), evidence
+`builds/validation/roundtable-a2.xml`. Smoke: 1,869 assertions; SignalR integration:
+216 assertions; server Release build: zero warnings/errors. Integration/build used
+`--artifacts-path D:/Users/abdal/Desktop/Alzheimer/builds/roundtable-dotnet`.
+First Unity run exposed ten-seat overlap and a roster-less old fixture; both fixed
+before the passing run. Android/device acceptance, direct King targeting,
+magnifier, animation and polish remain subsequent milestones. No rule changes.

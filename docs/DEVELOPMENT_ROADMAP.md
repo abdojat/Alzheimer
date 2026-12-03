@@ -1,4 +1,4 @@
-# Alzheimer — implementation roadmap and verified status
+﻿# Alzheimer — implementation roadmap and verified status
 
 **Status updated:** 2026-12-03 on `feat/p3b2-live-multiplayer-validation`. Unity Editor/Play Mode, actual single-client SignalR connectivity, Android build/install/launch and one Editor-host/Android-guest scored LAN round are verified. The owner confirmed the landscape/card presentation on the phone and requested fewer taps. That follow-up has passing automated regression coverage; latest phone UX confirmation, live special-ability/reaction edge cases and final usability acceptance remain outstanding. See [the current evidence](P3B2_VALIDATION.md). P4 has not started.
 
@@ -249,3 +249,22 @@ All four feature branches were already ancestors of `main`; fast-forward merge c
 - Unity 6000.6.10f1 batch `-runTests -testPlatform PlayMode` passed: 12/12; results and log were written to the local temporary directory as `Alzheimer-merge-playmode.xml` and `Alzheimer-merge-playmode.log`.
 - `./client/Alzheimer.Client/build-android.ps1 -UnityExe 'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe'` passed, producing `builds/android/Alzheimer.apk` (ARM64 IL2CPP development build).
 - Device installation/launch was not repeated during consolidation. Live Unity-to-server connectivity, two-client gameplay, and detailed touch-input checks remain unverified.
+
+
+### Round-table redesign ? Milestone A (2026-12-03)
+
+Branch: `feat/unity-round-table-animations`. Spatial oval table and reusable
+`RoundTableLayout`, `PlayerSeatView`, and `SeatLayoutCalculator` now render all
+public hand positions around a uniformly spaced ellipse. The local stable player
+ID rotates presentation to the bottom without changing authoritative order.
+Cards remain upright and hidden; local temporary reveals reuse the existing
+private projection. Variable hands overlap within their seat and impose no rule limit.
+
+Actual checks: Unity 6000.6.10f1 interactive Play Mode, 34 passed / 0 failed /
+2 intentional skips (live URL unset; manual-device harness), evidence
+`builds/validation/roundtable-a2.xml`. Smoke: 1,869 assertions; SignalR integration:
+216 assertions; server Release build: zero warnings/errors. Integration/build used
+`--artifacts-path D:/Users/abdal/Desktop/Alzheimer/builds/roundtable-dotnet`.
+First Unity run exposed ten-seat overlap and a roster-less old fixture; both fixed
+before the passing run. Android/device acceptance, direct King targeting,
+magnifier, animation and polish remain subsequent milestones. No rule changes.

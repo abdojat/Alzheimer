@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text;
 using Alzheimer.Client.Networking;
@@ -10,6 +10,7 @@ namespace Alzheimer.Client.UI
 {
     public sealed class GameTableScreen : MonoBehaviour
     {
+        private RoundTableLayout _table;
         private Text _turn;
         private Text _status;
         private Text _timer;
@@ -41,26 +42,29 @@ namespace Alzheimer.Client.UI
         public void Initialize(GameObject root)
         {
             var panel = CreatePanel(root.transform, "Table", new Color(0.035f, 0.085f, 0.09f));
-            var felt = CreatePanel(panel.transform, "Felt", new Color(0.055f, 0.18f, 0.17f));
-            var feltRect = felt.rectTransform;
-            feltRect.anchorMin = new Vector2(0.015f, 0.03f);
-            feltRect.anchorMax = new Vector2(0.68f, 0.98f);
-            feltRect.offsetMin = feltRect.offsetMax = Vector2.zero;
-            felt.raycastTarget = false;
+            var tableObject = new GameObject("RoundTable", typeof(RectTransform));
+            tableObject.transform.SetParent(panel.transform, false);
+            var tableRect = (RectTransform)tableObject.transform;
+            tableRect.anchorMin = new Vector2(0.01f, 0.03f);
+            tableRect.anchorMax = new Vector2(0.77f, 0.93f);
+            tableRect.offsetMin = tableRect.offsetMax = Vector2.zero;
+            _table = tableObject.AddComponent<RoundTableLayout>();
+            _table.Initialize();
             _turn = CreateText(panel.transform, "Turn", "Waiting for server state", 38);
             _turn.fontStyle = FontStyle.Bold;
-            SetAnchored(_turn.rectTransform, new Vector2(0.35f, 0.93f), new Vector2(0.35f, 0.93f), new Vector2(1150f, 70f));
+            SetAnchored(_turn.rectTransform, new Vector2(0.39f, 0.965f), new Vector2(0.39f, 0.965f), new Vector2(1150f, 70f));
 
             _playersText = CreateText(panel.transform, "Players", "", 22);
-            SetAnchored(_playersText.rectTransform, new Vector2(0.35f, 0.82f), new Vector2(0.35f, 0.82f), new Vector2(1150f, 130f));
+            SetAnchored(_playersText.rectTransform, new Vector2(0.39f, 0.90f), new Vector2(0.39f, 0.90f), new Vector2(1150f, 130f));
+            _playersText.gameObject.SetActive(false);
             _playersText.horizontalOverflow = HorizontalWrapMode.Wrap;
             _playersText.verticalOverflow = VerticalWrapMode.Truncate;
 
-            _drawPileLabel = CreatePile(panel.transform, "Draw Pile", "DRAW", new Vector2(0.14f, 0.59f));
+            _drawPileLabel = CreatePile(_table.transform, "Draw Pile", "DRAW", new Vector2(0.40f, 0.53f));
             new PlayingCardArtwork(_drawPileLabel.transform.parent).Hide();
-            _discardPileLabel = CreatePile(panel.transform, "Discard Pile", "DISCARD", new Vector2(0.35f, 0.59f));
+            _discardPileLabel = CreatePile(_table.transform, "Discard Pile", "DISCARD", new Vector2(0.55f, 0.53f));
             _discardArtwork = new PlayingCardArtwork(_discardPileLabel.transform.parent);
-            var privateDrawLabel = CreatePile(panel.transform, "Private Draw", "YOUR DRAW", new Vector2(0.56f, 0.59f));
+            var privateDrawLabel = CreatePile(_table.transform, "Private Draw", "YOUR DRAW", new Vector2(0.69f, 0.53f));
             _drawnCardImage = privateDrawLabel.transform.parent.GetComponent<Image>();
             _drawnArtwork = new PlayingCardArtwork(privateDrawLabel.transform.parent);
             HideDrawnArtwork();
@@ -68,60 +72,22 @@ namespace Alzheimer.Client.UI
             _timer = CreateText(panel.transform, "ReactionTimer", "Reaction: --", 34);
             _timer.fontSize = 25;
             _timer.color = new Color(0.89f, 0.77f, 0.48f);
-            SetAnchored(_timer.rectTransform, new Vector2(0.35f, 0.38f), new Vector2(0.35f, 0.38f), new Vector2(1150f, 42f));
+            SetAnchored(_timer.rectTransform, new Vector2(0.39f, 0.34f), new Vector2(0.39f, 0.34f), new Vector2(1150f, 42f));
 
             _drawnCardText = CreateText(panel.transform, "DrawnCardReveal", "", 36);
             _drawnCardText.fontSize = 30;
-            SetAnchored(_drawnCardText.rectTransform, new Vector2(0.35f, 0.735f), new Vector2(0.35f, 0.735f), new Vector2(1150f, 45f));
-
-            var handViewport = new GameObject("HandViewport");
-            handViewport.transform.SetParent(panel.transform, false);
-            var handViewportRect = handViewport.AddComponent<RectTransform>();
-            handViewportRect.anchorMin = new Vector2(0.10f, 0.07f);
-            handViewportRect.anchorMax = new Vector2(0.65f, 0.36f);
-            handViewportRect.offsetMin = handViewportRect.offsetMax = Vector2.zero;
-            handViewport.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.01f);
-            handViewport.AddComponent<RectMask2D>();
-            var handScroll = handViewport.AddComponent<ScrollRect>();
-            handScroll.horizontal = true;
-            handScroll.vertical = false;
-            handScroll.movementType = ScrollRect.MovementType.Clamped;
-            handScroll.viewport = handViewportRect;
-
-            var cardContainer = new GameObject("Cards");
-            cardContainer.transform.SetParent(handViewport.transform, false);
-            var cardRect = cardContainer.AddComponent<RectTransform>();
-            cardRect.anchorMin = new Vector2(0f, 0.5f);
-            cardRect.anchorMax = new Vector2(0f, 0.5f);
-            cardRect.pivot = new Vector2(0f, 0.5f);
-            cardRect.sizeDelta = new Vector2(0f, 280f);
-            var handLayout = cardContainer.AddComponent<HorizontalLayoutGroup>();
-            handLayout.padding = new RectOffset(12, 12, 4, 4);
-            handLayout.spacing = 12f;
-            handLayout.childAlignment = TextAnchor.MiddleLeft;
-            handLayout.childControlWidth = false;
-            handLayout.childControlHeight = false;
-            handLayout.childForceExpandWidth = false;
-            handLayout.childForceExpandHeight = false;
-            var handSize = cardContainer.AddComponent<ContentSizeFitter>();
-            handSize.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            handSize.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
-            handScroll.content = cardRect;
-            _cardParent = cardContainer.transform;
-            var handCaption = CreateText(panel.transform, "HandCaption", "YOUR HAND   ·   Tap to select   ·   Swipe for more cards", 20);
-            handCaption.color = new Color(0.66f, 0.79f, 0.76f);
-            SetAnchored(handCaption.rectTransform, new Vector2(0.35f, 0.035f), new Vector2(0.35f, 0.035f), new Vector2(1100f, 32f));
+            SetAnchored(_drawnCardText.rectTransform, new Vector2(0.39f, 0.67f), new Vector2(0.39f, 0.67f), new Vector2(1150f, 45f));
 
             _status = CreateText(panel.transform, "Status", "Waiting for authorized state", 30);
             _status.fontSize = 28;
             _status.alignment = TextAnchor.MiddleLeft;
-            SetAnchored(_status.rectTransform, new Vector2(0.835f, 0.91f), new Vector2(0.835f, 0.91f), new Vector2(500f, 145f));
+            SetAnchored(_status.rectTransform, new Vector2(0.88f, 0.88f), new Vector2(0.88f, 0.88f), new Vector2(385f, 145f));
 
             var actionViewport = new GameObject("ActionViewport");
             actionViewport.transform.SetParent(panel.transform, false);
             var actionRect = actionViewport.AddComponent<RectTransform>();
-            actionRect.anchorMin = new Vector2(0.71f, 0.15f);
-            actionRect.anchorMax = new Vector2(0.97f, 0.80f);
+            actionRect.anchorMin = new Vector2(0.79f, 0.15f);
+            actionRect.anchorMax = new Vector2(0.99f, 0.77f);
             actionRect.offsetMin = actionRect.offsetMax = Vector2.zero;
             actionViewport.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.01f);
             actionViewport.AddComponent<RectMask2D>();
@@ -151,8 +117,8 @@ namespace Alzheimer.Client.UI
             scroll.content = contentRect;
             _actionParent = actionContent.transform;
 
-            var leave = CreateButton(panel.transform, "Leave", "LEAVE TABLE", 26, new Vector2(0.84f, 0.075f), LeaveTable);
-            leave.GetComponent<RectTransform>().sizeDelta = new Vector2(460f, 72f);
+            var leave = CreateButton(panel.transform, "Leave", "LEAVE TABLE", 26, new Vector2(0.89f, 0.075f), LeaveTable);
+            leave.GetComponent<RectTransform>().sizeDelta = new Vector2(330f, 72f);
             leave.GetComponent<Image>().color = new Color(0.12f, 0.18f, 0.21f);
 
             _network = UnityEngine.Object.FindAnyObjectByType<NetworkManager>();
@@ -308,6 +274,7 @@ namespace Alzheimer.Client.UI
         {
             if (publicView == null)
                 return;
+            RenderSeats(publicView);
             var activeName = FindPlayerName(publicView, publicView.ActivePlayerId);
             var turnQueue = publicView.PendingFinalTurnPlayerIds;
             if (publicView.IsFinalTurnMode)
@@ -387,29 +354,32 @@ namespace Alzheimer.Client.UI
 
         private void RenderHand(PlayerGameViewV1 privateView)
         {
-            foreach (var card in _cards)
-                if (card != null)
-                {
-                    card.gameObject.SetActive(false);
-                    Destroy(card.gameObject);
-                }
+            RenderSeats(privateView.Public);
             _cards.Clear();
-
-            if (privateView.OwnHand == null)
-                return;
-            var count = privateView.OwnHand.Length;
+            var localId = _network?.LocalPlayerId ?? privateView.Public?.HostPlayerId;
+            if (localId == null || !_table.Seats.TryGetValue(localId, out var seat)) return;
+            _cardParent = seat.Hand;
+            var count = privateView.OwnHand?.Length ?? 0;
+            seat.Reconcile(count, CanSelectHand(privateView), OnCardSelected);
             for (var i = 0; i < count; i++)
             {
-                var slot = privateView.OwnHand[i];
-                var card = CreateCard(_cardParent, i, count);
-                card.Initialize(i);
+                var card = seat.Cards[i];
                 card.SetSelected(i == _selectedHandIndex || _selectedPeekIndices.Contains(i));
-                card.SetInteractable(CanSelectHand(privateView));
-                if (_revealedHandIndices.Contains(i) && slot.KnownCard != null)
-                    card.Reveal(FormatCard(slot.KnownCard));
-                card.Selected += OnCardSelected;
+                if (_revealedHandIndices.Contains(i) && privateView.OwnHand[i].KnownCard != null)
+                    card.Reveal(FormatCard(privateView.OwnHand[i].KnownCard));
                 _cards.Add(card);
             }
+        }
+
+        private void RenderSeats(PublicGameViewV1 view)
+        {
+            _table.Render(view, _network?.LocalPlayerId ?? view?.HostPlayerId, OnTableCardSelected, false);
+        }
+
+        private void OnTableCardSelected(CardView card)
+        {
+            if (card.PlayerId == (_network?.LocalPlayerId ?? _network?.PublicGame?.HostPlayerId))
+                OnCardSelected(card);
         }
 
         private void OnCardSelected(CardView card)
@@ -1133,7 +1103,7 @@ namespace Alzheimer.Client.UI
             go.transform.SetParent(parent, false);
             var rect = go.AddComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = anchor;
-            rect.sizeDelta = new Vector2(180f, 250f);
+            rect.sizeDelta = new Vector2(112f, 156f);
             var image = go.AddComponent<Image>();
             image.color = name == "Draw Pile" ? new Color(0.08f, 0.15f, 0.23f) : new Color(0.98f, 0.96f, 0.90f);
             var border = go.AddComponent<Outline>();
@@ -1148,7 +1118,7 @@ namespace Alzheimer.Client.UI
             text.rectTransform.anchorMin = text.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             text.rectTransform.pivot = new Vector2(0.5f, 1f);
             text.rectTransform.anchoredPosition = new Vector2(0f, -12f);
-            text.rectTransform.sizeDelta = new Vector2(300f, 60f);
+            text.rectTransform.sizeDelta = new Vector2(200f, 50f);
             text.fontSize = 22;
             text.color = new Color(0.77f, 0.86f, 0.82f);
             return text;
