@@ -14,6 +14,8 @@ namespace Alzheimer.Client.UI
         private int _kingTargetIndex = -1;
         private TableFeedback _feedback;
         private GameObject _resultOverlay;
+        private string _announcedCaller;
+        private int _announcedRound;
         private Transform _resultParent;
         private bool _roomUnavailable;
         private TableAnimationCoordinator _animations;
@@ -280,6 +282,7 @@ namespace Alzheimer.Client.UI
             _drawnRevealUntilUtc = default; _handRevealUntilUtc = default;
             _revealedHandIndices.Clear(); _drawnCardText.text = ""; HideDrawnArtwork();
             _status.text = "Room closed. Leave the table to create or join another room.";
+            InformationPopup.Show(transform, "Room closed", _status.text);
             if (_network?.PrivateGame != null)
             {
                 RenderHand(_network.PrivateGame);
@@ -294,6 +297,7 @@ namespace Alzheimer.Client.UI
                 _status.text = message;
                 if (message.StartsWith("Connection lost:", StringComparison.Ordinal))
                 {
+                    InformationPopup.Show(transform, "Connection lost", "The match is unavailable. Leave the table and join a new room once connected.");
                     _animations.Cancel();
                     _table.DismissMagnifier();
                     _roomUnavailable = true;
@@ -318,6 +322,7 @@ namespace Alzheimer.Client.UI
             _initialRevealRequested = false;
             _jackRevealIndex = -1;
             _status.text = "Server rejected action: " + error;
+            InformationPopup.Show(transform, "Action rejected", error);
             if (_network?.PrivateGame != null)
             {
                 RenderHand(_network.PrivateGame);
@@ -335,6 +340,17 @@ namespace Alzheimer.Client.UI
         {
             if (publicView == null)
                 return;
+            if (_announcedRound != publicView.RoundNumber)
+            {
+                _announcedRound = publicView.RoundNumber;
+                _announcedCaller = null;
+            }
+            if (!string.IsNullOrEmpty(publicView.CallerId) && _announcedCaller != publicView.CallerId)
+            {
+                _announcedCaller = publicView.CallerId;
+                InformationPopup.Show(transform, "Alzheimer called", FindPlayerName(publicView, publicView.CallerId)
+                    + " called Alzheimer. Final turns are now in progress.");
+            }
             ClearKingTarget();
             _table.DismissMagnifier();
             RenderSeats(publicView);
@@ -1227,7 +1243,7 @@ namespace Alzheimer.Client.UI
             var image = go.AddComponent<Image>();
             image.color = new Color(0.92f, 0.92f, 0.92f);
             var button = go.AddComponent<Button>();
-            button.targetGraphic = image;
+            ButtonAppearance.Apply(button);
             var text = CreateText(go.transform, "CardLabel", "?", 54);
             text.rectTransform.anchorMin = Vector2.zero;
             text.rectTransform.anchorMax = Vector2.one;
@@ -1306,9 +1322,10 @@ namespace Alzheimer.Client.UI
             var image = go.AddComponent<Image>();
             image.color = new Color(0.16f, 0.38f, 0.58f);
             var button = go.AddComponent<Button>();
-            button.targetGraphic = image;
+            ButtonAppearance.Apply(button);
             button.onClick.AddListener(action);
             var text = CreateText(go.transform, "Label", label, fontSize);
+            text.color = new Color(.12f, .10f, .025f);
             text.rectTransform.anchorMin = Vector2.zero;
             text.rectTransform.anchorMax = Vector2.one;
             text.rectTransform.offsetMin = Vector2.zero;

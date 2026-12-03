@@ -405,3 +405,41 @@ for commands, resources, safe-area sizing and evidence.
 
 Web server URL: edit the repository-root .env (copy .env.example for a fresh checkout), then restart the web dev server or rebuild. See docs/WEB_CLIENT.md.
 Server CORS: edit ALZHEIMER_ALLOWED_ORIGINS in the same root .env (comma-separated browser origins), then restart the server. Hosting settings take precedence.
+
+Mobile menu update (2026-12-03): Android automatically connects to the fixed
+hosted server and retries every five seconds while the menu is open. The server
+address is hidden; Create/Join wait for a connection. Editor retains Connect for
+development. Hand cards are slightly larger, with raised, outlined action buttons
+and distinct pressed/disabled colors. See the roadmap for validation.
+
+
+Mobile readability and information popups (2026-12-03): clickable menu, action
+and settings buttons now use yellow with dark labels; the disabled tint is
+unchanged. Local hand seat scale increases from 1.18 to 1.38 (about 17% larger
+cards with the same spacing and bounded overlap). Important input errors,
+rejected actions, room closure, lost table connection and Alzheimer calls open
+an opaque information dialog. Tap outside to dismiss; taps inside are consumed.
+Caller notices are deduplicated per round and use public information only.
+No gameplay rules changed.
+Validation: `dotnet run --project tests/Alzheimer.SmokeTests` passed 1,869
+assertions. Unity 6000.6.10f1 batch Play Mode (`-runTests -testPlatform PlayMode`)
+passed 44 tests, zero failures, two opt-in skips; evidence:
+`builds/validation/mobile-yellow-popups.xml` and accompanying log.
+Standalone `dotnet build client/Alzheimer.Client/Alzheimer.Client.slnx -c Release`
+failed because Unity's generated Temp assembly-attributes source was missing;
+Unity compilation and Play Mode completed successfully.
+Physical-phone appearance and touch acceptance remain pending.
+
+
+Mobile UI update (2026-12-03): active buttons are yellow with dark labels;
+disabled tint is unchanged. Local hand scale increases from 1.18 to 1.38.
+Important errors, room closure, connection loss and Alzheimer calls open dialogs
+that close on an outside tap and consume inside taps. Caller notices appear
+once per caller per round. Gameplay rules are unchanged.
+Validation: `dotnet run --project tests/Alzheimer.SmokeTests` passed 1,869 assertions.
+Unity 6000.6.10f1 batch Play Mode (`-runTests -testPlatform PlayMode`) passed
+44 tests, zero failures, two opt-in skips (builds/validation/mobile-yellow-popups.xml).
+Standalone `dotnet build client/Alzheimer.Client/Alzheimer.Client.slnx -c Release`
+failed on a missing generated Temp assembly-attributes file; Unity compilation
+and Play Mode succeeded. Physical-phone appearance and touch checks are pending.
+Android build: `./client/Alzheimer.Client/build-android.ps1 -UnityExe 'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe'` succeeded with the fresh APK check; output `builds/android/Alzheimer.apk`. No phone installation performed.

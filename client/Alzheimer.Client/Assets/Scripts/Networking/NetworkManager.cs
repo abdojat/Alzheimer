@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
@@ -21,6 +21,7 @@ namespace Alzheimer.Client.Networking
 
         public static NetworkManager Instance { get; private set; }
 
+        public bool IsConnecting => Volatile.Read(ref _connecting) != 0;
         public bool IsConnected => Volatile.Read(ref _connected) != 0;
         public event Action<string> StatusChanged;
         public event Action<LobbySnapshotV1> LobbyChanged;

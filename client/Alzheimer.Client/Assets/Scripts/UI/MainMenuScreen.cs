@@ -1,4 +1,4 @@
-﻿using Alzheimer.Client.Networking;
+using Alzheimer.Client.Networking;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -9,7 +9,6 @@ namespace Alzheimer.Client.UI
     {
         private const string ServerUrl = "https://alzheimer-server.onrender.com";
         private Text _status;
-        private InputField _serverUrl;
         private InputField _name;
         private InputField _roomCode;
         private InputField _deckCount;
@@ -45,15 +44,9 @@ namespace Alzheimer.Client.UI
                 _network.PublicStateChanged += HandleMatchStarted;
             }
 
-            _status = CreateText(panel.transform, "Status", "Connect, then create a table or join a friend.", 26);
+            _status = CreateText(panel.transform, "Status", "Create a table or join a friend.", 26);
             SetAnchored(_status.rectTransform, new Vector2(0.75f, 0.76f), new Vector2(0.75f, 0.76f), new Vector2(800f, 90f));
 
-            AddCaption(panel.transform, "SERVER ADDRESS", 0.25f, 0.64f);
-            _serverUrl = CreateInput(panel.transform, "ServerURL", "Server URL", 0.25f, 0.57f);
-            _serverUrl.text = ServerUrl;
-            _serverUrl.readOnly = true;
-            _serverUrl.interactable = false;
-            _serverUrl.textComponent.fontSize = 28;
             AddCaption(panel.transform, "YOUR NAME", 0.25f, 0.46f);
             _name = CreateInput(panel.transform, "DisplayName", "Display name", 0.25f, 0.39f);
             _name.text = PlayerPrefs.GetString("Alzheimer.PlayerName", "Player");
@@ -64,9 +57,8 @@ namespace Alzheimer.Client.UI
             _maxPlayers = CreateInput(panel.transform, "MaxPlayers", "Max players (2-10)", 0.85f, 0.58f);
             _maxPlayers.text = "4";
 
-            var connect = CreateButton(panel.transform, "Connect", "CONNECT", 32, new Vector2(0.25f, 0.22f), Connect);
-            connect.GetComponent<Image>().color = new Color(0.80f, 0.65f, 0.35f);
-            connect.GetComponentInChildren<Text>().color = new Color(0.055f, 0.09f, 0.10f);
+            if (Application.platform != RuntimePlatform.Android)
+                CreateButton(panel.transform, "Connect", "CONNECT", 32, new Vector2(.25f, .22f), Connect);
             var createRoom = _createButton = CreateButton(panel.transform, "Create Room", "CREATE ROOM", 28, new Vector2(0.65f, 0.29f), CreateRoom);
             createRoom.GetComponent<RectTransform>().sizeDelta = new Vector2(330f, 90f);
             var joinRoom = _joinButton = CreateButton(panel.transform, "Join Room", "JOIN ROOM", 28, new Vector2(0.85f, 0.29f), JoinRoom);
@@ -101,6 +93,21 @@ namespace Alzheimer.Client.UI
             _network.PublicStateChanged -= HandleMatchStarted;
         }
 
+        private System.Collections.IEnumerator Start()
+        {
+            if (Application.platform != RuntimePlatform.Android) yield break;
+            while (true)
+            {
+                if (_network != null && !_network.IsConnected && !_network.IsConnecting)
+                {
+                    HandleStatus("Connecting automatically...");
+                    Connect();
+                }
+                RefreshLobbyButtons();
+                yield return new WaitForSecondsRealtime(5f);
+            }
+        }
+
         private void Connect()
         {
             PlayerPrefs.SetString("Alzheimer.PlayerName", _name.text.Trim());
@@ -111,9 +118,9 @@ namespace Alzheimer.Client.UI
         {
             if (!ValidateName()) return;
             if (!int.TryParse(_deckCount.text, out var decks) || decks < 1 || decks > 4)
-            { HandleStatus("Deck count must be 1-4."); return; }
+            { HandleStatus("Deck count must be 1-4."); InformationPopup.Show(transform, "Check your details", "Deck count must be 1-4."); return; }
             if (!int.TryParse(_maxPlayers.text, out var capacity) || capacity < 2 || capacity > 10)
-            { HandleStatus("Max players must be 2-10."); return; }
+            { HandleStatus("Max players must be 2-10."); InformationPopup.Show(transform, "Check your details", "Max players must be 2-10."); return; }
             if (_lobbyPending || _network?.Lobby != null) return;
             _lobbyPending = true; RefreshLobbyButtons();
             _network?.CreateRoom(_name.text.Trim(), decks, capacity);
@@ -123,7 +130,7 @@ namespace Alzheimer.Client.UI
         {
             if (!ValidateName()) return;
             if (string.IsNullOrWhiteSpace(_roomCode.text))
-            { HandleStatus("Enter a room code."); return; }
+            { HandleStatus("Enter a room code."); InformationPopup.Show(transform, "Check your details", "Enter a room code."); return; }
             if (_lobbyPending || _network?.Lobby != null) return;
             _lobbyPending = true; RefreshLobbyButtons();
             _network?.JoinRoom(_roomCode.text.Trim(), _name.text.Trim());
@@ -141,8 +148,9 @@ namespace Alzheimer.Client.UI
         private void RefreshLobbyButtons()
         {
             var inRoom = _network?.Lobby != null;
-            if (_createButton != null) _createButton.interactable = !_lobbyPending && !inRoom;
-            if (_joinButton != null) _joinButton.interactable = !_lobbyPending && !inRoom;
+            var ready = _network != null && (_network.IsConnected || Application.platform != RuntimePlatform.Android);
+            if (_createButton != null) _createButton.interactable = ready && !_lobbyPending && !inRoom;
+            if (_joinButton != null) _joinButton.interactable = ready && !_lobbyPending && !inRoom;
             if (_leaveButton != null)
             {
                 _leaveButton.gameObject.SetActive(inRoom);
@@ -154,19 +162,24 @@ namespace Alzheimer.Client.UI
         {
             _lobbyPending = false;
             HandleStatus(message);
+            InformationPopup.Show(transform, "Unable to continue", message);
             RefreshLobbyButtons();
         }
 
         private bool ValidateName()
         {
             if (string.IsNullOrWhiteSpace(_name.text) || _name.text.Trim().Length > 24)
-            { HandleStatus("Display name must be 1-24 characters."); return false; }
+            { HandleStatus("Display name must be 1-24 characters."); InformationPopup.Show(transform, "Check your details", "Display name must be 1-24 characters."); return false; }
+            PlayerPrefs.SetString("Alzheimer.PlayerName", _name.text.Trim());
             return true;
         }
 
         private void HandleStatus(string message)
         {
-            _status.text = message;
+            _status.text = Application.platform == RuntimePlatform.Android && _network != null && !_network.IsConnected
+                ? "Connecting automatically. Retrying when the server is available..."
+                : message;
+            RefreshLobbyButtons();
         }
 
         private void HandleLobby(Alzheimer.Client.Networking.LobbySnapshotV1 lobby)
@@ -212,7 +225,6 @@ namespace Alzheimer.Client.UI
             {
                 _roomCode.DeactivateInputField();
                 _name.DeactivateInputField();
-                _serverUrl.DeactivateInputField();
                 SceneManager.LoadScene("GameTable");
             }
         }
@@ -223,6 +235,7 @@ namespace Alzheimer.Client.UI
             if (_startButton != null)
                 _startButton.interactable = false;
             HandleStatus("The active match ended because a player disconnected.");
+            InformationPopup.Show(transform, "Room closed", "The active match ended because a player disconnected.");
         }
 
         private void StartMatch()
@@ -315,9 +328,10 @@ namespace Alzheimer.Client.UI
             image.color = new Color(0.12f, 0.25f, 0.28f);
             var button = go.AddComponent<Button>();
             button.onClick.AddListener(action);
-            button.targetGraphic = image;
+            ButtonAppearance.Apply(button);
 
             var text = CreateText(go.transform, "Label", label, fontSize);
+            text.color = new Color(.12f, .10f, .025f);
             var textRect = text.rectTransform;
             textRect.anchorMin = Vector2.zero;
             textRect.anchorMax = Vector2.one;

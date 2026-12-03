@@ -99,7 +99,7 @@ namespace Alzheimer.Client.UI
                 var seat = Seats[player.PlayerId];
                 var rect = (RectTransform)seat.transform;
                 rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-                rect.sizeDelta = SeatLayoutCalculator.SeatSize(count, _lastSize) * (player.PlayerId == _localId ? 1.10f : 1f);
+                rect.sizeDelta = SeatLayoutCalculator.SeatSize(count, _lastSize) * (player.PlayerId == _localId ? 1.38f : 1f);
                 rect.anchoredPosition = SeatLayoutCalculator.Position(SeatLayoutCalculator.RelativeIndex(i, localIndex, count), count, _lastSize);
                 seat.LayoutCards(player.HandCount);
             }

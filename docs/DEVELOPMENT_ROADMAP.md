@@ -1,4 +1,4 @@
-﻿# Alzheimer — implementation roadmap and verified status
+# Alzheimer — implementation roadmap and verified status
 
 ## Browser client - 2026-12-03
 
@@ -547,3 +547,43 @@ Root web configuration (2026-12-03): local browser server configuration now live
 Validation for root configuration: npm run test (38 passed), npm run build (passed), dotnet run --project tests/Alzheimer.SmokeTests (passed), and dotnet run --project tests/Alzheimer.Server.IntegrationTests (236 assertions passed). Verified the root environment URL is embedded in the generated browser JavaScript. No fresh Unity or device validation for this web-only change.
 Shared root environment configuration (2026-12-03): renamed the local file to .env for both web URL and server CORS. Server reads ALZHEIMER_ALLOWED_ORIGINS from the root file as a fallback to hosting/command-line settings, with unchanged origin validation. Root .env.example documents both keys; Docker excludes local env files. Added integration coverage for file discovery, quotes, precedence and validation.
 Validation: dotnet run --project tests/Alzheimer.SmokeTests passed 1,869 assertions; dotnet run --project tests/Alzheimer.Server.IntegrationTests passed 242 assertions; npm run build passed. Verified root .env web URL in browser bundle and live Production-mode server CORS preflight for the file-configured localhost origin. No Unity/device run.
+
+Mobile connection and presentation update (2026-12-03): supersedes the visible
+read-only server field above. Android connects automatically on menu entry and
+retries failed/lost connections every five seconds when no attempt is in progress.
+The address is hidden on all platforms; Editor retains a development Connect
+button. Android Create/Join remain disabled until connected. This does not resume
+abandoned matches. Player names are saved on Create/Join. Seat width cap increases
+from 270 to 295 units and local seat scale from 1.10 to 1.18, preserving card gaps
+and bounded hand layout. Menu, table action and settings buttons now share bright
+edges, drop shadows, and distinct normal/highlighted/pressed/disabled colors.
+Updated the saved-address regression test to verify the hidden URL and button
+feedback configuration.
+Validation executed:
+- `dotnet run --project tests/Alzheimer.SmokeTests`: 1,869 assertions passed.
+- Unity 6000.6.10f1 `-batchmode -nographics -projectPath
+  D:/Users/abdal/Desktop/Alzheimer/client/Alzheimer.Client -runTests
+  -testPlatform PlayMode -testResults
+  D:/Users/abdal/Desktop/Alzheimer/builds/validation/mobile-polish.xml
+  -logFile D:/Users/abdal/Desktop/Alzheimer/builds/validation/mobile-polish.log`:
+  43 passed, zero failed, two opt-in skips.
+Phone launch, automatic hosted connection/retry and touch/visual acceptance remain
+pending; Play Mode tests run in Editor and do not exercise Android-only startup.
+- `./client/Alzheimer.Client/build-android.ps1 -UnityExe
+  'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe'`: succeeded,
+  fresh ARM64 IL2CPP development APK at `builds/android/Alzheimer.apk`.
+- `git diff --check`: passed.
+
+
+Mobile UI update (2026-12-03): active buttons are yellow with dark labels;
+disabled tint is unchanged. Local hand scale increases from 1.18 to 1.38.
+Important errors, room closure, connection loss and Alzheimer calls open dialogs
+that close on an outside tap and consume inside taps. Caller notices appear
+once per caller per round. Gameplay rules are unchanged.
+Validation: `dotnet run --project tests/Alzheimer.SmokeTests` passed 1,869 assertions.
+Unity 6000.6.10f1 batch Play Mode (`-runTests -testPlatform PlayMode`) passed
+44 tests, zero failures, two opt-in skips (builds/validation/mobile-yellow-popups.xml).
+Standalone `dotnet build client/Alzheimer.Client/Alzheimer.Client.slnx -c Release`
+failed on a missing generated Temp assembly-attributes file; Unity compilation
+and Play Mode succeeded. Physical-phone appearance and touch checks are pending.
+Android build: `./client/Alzheimer.Client/build-android.ps1 -UnityExe 'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe'` succeeded with the fresh APK check; output `builds/android/Alzheimer.apk`. No phone installation performed.

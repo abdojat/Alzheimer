@@ -22,7 +22,7 @@ namespace Alzheimer.Client.UI
         public static Vector2 SeatSize(int count, Vector2 size)
         {
             // Fixed bounding boxes fit the closest vertical neighbours of the ten-seat ellipse.
-            return new Vector2(Mathf.Min(270f, size.x * (count >= 8 ? 0.165f : 0.21f)),
+            return new Vector2(Mathf.Min(295f, size.x * (count >= 8 ? 0.165f : 0.21f)),
                 Mathf.Min(210f, size.y * (count >= 8 ? 0.17f : 0.25f)));
         }
 

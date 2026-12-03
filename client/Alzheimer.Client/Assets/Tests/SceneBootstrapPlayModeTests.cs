@@ -24,7 +24,24 @@ namespace Alzheimer.Client.Tests
     public sealed class SceneBootstrapPlayModeTests
     {
         [Test]
-        public void MenuUsesFixedReadOnlyServerAddressDespiteSavedPreference()
+        public void InformationPopupConsumesInsideTapAndDismissesOutside()
+        {
+            var root = new GameObject("PopupTest", typeof(RectTransform));
+            try
+            {
+                InformationPopup.Show(root.transform, "Important", "Public information");
+                var popup = root.transform.Find("InformationPopup");
+                popup.Find("Dialog").GetComponent<Button>().onClick.Invoke();
+                Assert.That(popup.gameObject.activeSelf, Is.True);
+                Assert.That(popup.Find("Dialog/Message").GetComponent<Text>().supportRichText, Is.False);
+                popup.GetComponent<Button>().onClick.Invoke();
+                Assert.That(popup.gameObject.activeSelf, Is.False);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void MenuHidesServerAddressDespiteSavedPreference()
         {
             const string key = "Alzheimer.ServerUrl";
             var hadPreference = PlayerPrefs.HasKey(key);
@@ -36,10 +53,16 @@ namespace Alzheimer.Client.Tests
                 PlayerPrefs.SetString(key, "http://192.168.1.10:5050");
                 var menu = root.AddComponent<MainMenuScreen>();
                 menu.Initialize(root);
-                var address = GetPrivateField<InputField>(menu, "_serverUrl");
-                Assert.That(address.text, Is.EqualTo("https://alzheimer-server.onrender.com"));
-                Assert.That(address.readOnly, Is.True);
-                Assert.That(address.interactable, Is.False);
+                Assert.That(root.transform.Find("Background/ServerURL"), Is.Null);
+                Assert.That(root.transform.Find("Background/SERVER ADDRESS"), Is.Null);
+                var create = GetPrivateField<Button>(menu, "_createButton");
+                Assert.That(create.targetGraphic, Is.Not.Null);
+                Assert.That(create.colors.normalColor, Is.EqualTo(new Color(1f, .78f, .12f)));
+                Assert.That(create.colors.disabledColor, Is.EqualTo(new Color(.12f, .17f, .19f, .55f)));
+                Assert.That(create.GetComponent<Outline>(), Is.Not.Null);
+                Assert.That(create.GetComponent<Shadow>(), Is.Not.Null);
+                Assert.That(create.colors.pressedColor, Is.Not.EqualTo(create.colors.normalColor));
+                Assert.That(create.colors.disabledColor, Is.Not.EqualTo(create.colors.normalColor));
             }
             finally
             {

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 
 namespace Alzheimer.Client.UI
@@ -52,10 +52,10 @@ namespace Alzheimer.Client.UI
             go.transform.SetParent(_panel.transform, false);
             go.GetComponent<Image>().color = new Color(.13f,.29f,.30f);
             go.AddComponent<LayoutElement>().preferredHeight = 54;
-            var text = RoundTableLayout.Label(go.transform, "Label", 24); text.text = label;
+            var text = RoundTableLayout.Label(go.transform, "Label", 24); text.text = label; text.color = new Color(.12f, .10f, .025f);
             text.rectTransform.anchorMin = Vector2.zero; text.rectTransform.anchorMax = Vector2.one;
             text.rectTransform.offsetMin = text.rectTransform.offsetMax = Vector2.zero;
-            var button = go.GetComponent<Button>(); button.onClick.AddListener(action); return button;
+            var button = go.GetComponent<Button>(); ButtonAppearance.Apply(button); button.onClick.AddListener(action); return button;
         }
         public void Show() { _panel.SetActive(true); _panel.transform.SetAsLastSibling(); }
     }
