@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using System.Text;
 using System.Threading;
@@ -210,7 +211,7 @@ namespace Alzheimer.Client.Tests
             Assert.That(json["action"].Value<int>(), Is.EqualTo((int)GameplayActionV1.ThrowReactionCard));
             Assert.That(json["handIndex"].Value<int>(), Is.EqualTo(2));
             Assert.That(json["reactionWindowId"].Value<long>(), Is.EqualTo(43));
-            Assert.That(json["targetPlayerId"], Is.Null);
+            Assert.That(json["targetPlayerId"].Type, Is.EqualTo(JTokenType.Null));
         }
 
         [Test]
@@ -443,6 +444,13 @@ namespace Alzheimer.Client.Tests
                 Assert.That(scroll.content.childCount, Is.EqualTo(10));
                 foreach (var card in scroll.content.GetComponentsInChildren<CardView>())
                     Assert.That(card.IsRevealed, Is.False);
+
+                var replacedCards = scroll.content.GetComponentsInChildren<CardView>();
+                InvokePrivate(screen, "RenderHand", view);
+                foreach (var card in replacedCards)
+                    Assert.That(card.gameObject.activeSelf, Is.False,
+                        "Replaced cards must stop rendering and accepting input before deferred destruction.");
+                Assert.That(scroll.content.GetComponentsInChildren<CardView>(), Has.Length.EqualTo(10));
             }
             finally
             {
@@ -770,6 +778,7 @@ namespace Alzheimer.Client.Tests
 
             var manager = GetNetworkManager(out var created);
             LobbySnapshotV1 lobby = null;
+            var lastStatus = "No connection status received.";
             manager.Disconnect();
             manager.StatusChanged += OnStatus;
             manager.LobbyChanged += OnLobby;
@@ -779,15 +788,22 @@ namespace Alzheimer.Client.Tests
                 var connectionDeadline = Time.realtimeSinceStartup + 20f;
                 while (!manager.IsConnected && Time.realtimeSinceStartup < connectionDeadline)
                     yield return null;
-                Assert.That(manager.IsConnected, Is.True, "Unity SignalR connection did not complete.");
+                Assert.That(manager.IsConnected, Is.True, "Unity SignalR connection did not complete. " + lastStatus);
 
                 manager.CreateRoom("Unity protocol test", 1, 2);
                 var lobbyDeadline = Time.realtimeSinceStartup + 20f;
-                while (lobby == null && Time.realtimeSinceStartup < lobbyDeadline)
+                // RoomUpdated is broadcast before CreateRoom's caller-specific completion.
+                // That broadcast deliberately has no LocalPlayerId; await the entitled response.
+                while ((string.IsNullOrEmpty(manager.LocalPlayerId)
+                        || lobby?.LocalPlayerId != manager.LocalPlayerId)
+                    && Time.realtimeSinceStartup < lobbyDeadline)
                     yield return null;
                 Assert.That(lobby, Is.Not.Null, "Unity client did not receive the created room.");
                 Assert.That(lobby.LocalPlayerId, Is.Not.Null.And.Not.Empty);
+                Assert.That(lobby.LocalPlayerId, Is.EqualTo(manager.LocalPlayerId));
                 Assert.That(lobby.Players, Has.Length.EqualTo(1));
+                Assert.That(lobby.Players[0].PlayerId, Is.EqualTo(manager.LocalPlayerId));
+                Assert.That(lobby.Players[0].IsHost, Is.True);
             }
             finally
             {
@@ -800,6 +816,7 @@ namespace Alzheimer.Client.Tests
 
             void OnStatus(string message)
             {
+                lastStatus = message;
                 if (message.StartsWith("Connection lost:", StringComparison.Ordinal))
                     Debug.LogError(message);
             }
@@ -807,6 +824,236 @@ namespace Alzheimer.Client.Tests
             void OnLobby(LobbySnapshotV1 snapshot)
             {
                 lobby = snapshot;
+            }
+        }
+
+        [Test]
+        public void NewPrivateDrawAutomaticallyRevealsAndOffersResolutionWithoutExtraTap()
+        {
+            var manager = GetNetworkManager(out var created);
+            var root = new GameObject("AutomaticDrawReveal", typeof(RectTransform));
+            try
+            {
+                manager.Disconnect();
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                var view = new PlayerGameViewV1
+                {
+                    Public = CreatePublicView(GamePhaseV1.AwaitingDrawResolution),
+                    OwnHand = new[] { new CardSlotViewV1 { HandIndex = 0 } },
+                    PendingDrawnCard = new CardViewV1 { PhysicalCardId = "private-draw", Rank = CardRankV1.Jack, Suit = CardSuitV1.Clubs },
+                    AvailableDrawResolutions = new[] { DrawResolutionOptionV1.Discard, DrawResolutionOptionV1.Replace, DrawResolutionOptionV1.ActivateAbility }
+                };
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), view.Public);
+                SetPrivateProperty(manager, nameof(NetworkManager.PrivateGame), view);
+                var screen = root.AddComponent<GameTableScreen>();
+                screen.Initialize(root);
+                var drawnImage = GetPrivateField<Image>(screen, "_drawnCardImage");
+                var corner = drawnImage.transform.Find("TopCorner").GetComponent<Text>();
+                Assert.That(corner.text, Is.EqualTo("J\n♣"));
+                var discard = FindActionLabel(root.transform, "DISCARD DRAWN").GetComponentInParent<Button>();
+                Assert.That(discard.interactable, Is.True);
+                Assert.That(FindActionLabel(root.transform, "ACTIVATE ABILITY"), Is.Not.Null);
+                Assert.That(FindActionLabel(root.transform, "KEEP IN SELECTED SLOT").GetComponentInParent<Button>().interactable, Is.False);
+                var reveal = FindActionLabel(root.transform, "REVEAL DRAWN CARD").GetComponentInParent<Button>();
+                Assert.That(discard.transform.GetSiblingIndex(), Is.LessThan(reveal.transform.GetSiblingIndex()));
+                var deadline = GetPrivateField<DateTimeOffset>(screen, "_drawnRevealUntilUtc");
+                InvokePrivate(screen, "HandlePrivateState", view);
+                Assert.That(GetPrivateField<DateTimeOffset>(screen, "_drawnRevealUntilUtc"), Is.EqualTo(deadline),
+                    "Repeated snapshots must not extend the private reveal.");
+                SetPrivateField(screen, "_drawnRevealUntilUtc", DateTimeOffset.UtcNow.AddSeconds(-1));
+                InvokePrivate(screen, "Update");
+                Assert.That(corner.text, Is.Empty);
+                InvokePrivate(screen, "HandlePrivateState", view);
+                Assert.That(corner.text, Is.Empty, "An expired draw must not be revealed again by a snapshot.");
+                InvokePrivate(screen, "RevealDrawnCard");
+                Assert.That(corner.text, Is.EqualTo("J\n♣"));
+                Assert.That(FindActionLabel(root.transform, "DISCARD DRAWN"), Is.Not.Null);
+                Assert.That(root.GetComponentInChildren<CardView>().IsRevealed, Is.False,
+                    "Automatic draw viewing must not reveal any hand card.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                ResetNetworkManager(manager);
+                if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator LandscapeTableSeparatesHandAndActionsAndHidesCardArtwork()
+        {
+            SceneManager.LoadScene("GameTable");
+            yield return null;
+            yield return null;
+            var canvas = UnityEngine.Object.FindAnyObjectByType<Canvas>();
+            Assert.That(canvas.GetComponent<CanvasScaler>().referenceResolution, Is.EqualTo(new Vector2(1920f, 1080f)));
+            var screen = UnityEngine.Object.FindAnyObjectByType<GameTableScreen>();
+            var manager = GetNetworkManager(out var created);
+            var view = new PlayerGameViewV1
+            {
+                Public = CreatePublicView(GamePhaseV1.AwaitingDraw),
+                OwnHand = new[]
+                {
+                    new CardSlotViewV1 { HandIndex = 0, KnownCard = new CardViewV1 { Rank = CardRankV1.Seven, Suit = CardSuitV1.Hearts } },
+                    new CardSlotViewV1 { HandIndex = 1, KnownCard = new CardViewV1 { Rank = CardRankV1.King, Suit = CardSuitV1.Spades } },
+                    new CardSlotViewV1 { HandIndex = 2, KnownCard = new CardViewV1 { Rank = CardRankV1.Ace, Suit = CardSuitV1.Clubs } },
+                    new CardSlotViewV1 { HandIndex = 3, KnownCard = new CardViewV1 { Rank = CardRankV1.Ten, Suit = CardSuitV1.Diamonds } }
+                }
+            };
+            try
+            {
+                manager.Disconnect();
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), view.Public);
+                SetPrivateProperty(manager, nameof(NetworkManager.PrivateGame), view);
+                InvokePrivate(screen, "HandlePublicState", view.Public);
+                InvokePrivate(screen, "HandlePrivateState", view);
+                Canvas.ForceUpdateCanvases();
+                var hand = (RectTransform)GetPrivateField<Transform>(screen, "_cardParent").parent;
+                var actions = (RectTransform)GetPrivateField<Transform>(screen, "_actionParent").parent;
+                var handCorners = new Vector3[4];
+                var actionCorners = new Vector3[4];
+                hand.GetWorldCorners(handCorners);
+                actions.GetWorldCorners(actionCorners);
+                Assert.That(handCorners[2].x, Is.LessThan(actionCorners[0].x), "Hand and action areas must not overlap.");
+                var cards = GetPrivateField<List<CardView>>(screen, "_cards");
+                Assert.That(cards, Has.Count.EqualTo(4));
+                Assert.That(((RectTransform)cards[0].transform).rect.height, Is.LessThanOrEqualTo(hand.rect.height),
+                    "Card tops and bottoms must fit inside the landscape hand viewport.");
+                var topCorner = cards[0].transform.Find("TopCorner").GetComponent<Text>();
+                Assert.That(topCorner.text, Is.Empty, "Knowing a card must not display its face by default.");
+                cards[0].Reveal("7 H");
+                Assert.That(topCorner.text, Is.EqualTo("7\n♥"));
+                Assert.That(topCorner.color.r, Is.GreaterThan(topCorner.color.g));
+                Assert.That(cards[0].transform.Find("BottomCorner").GetComponent<Text>().text, Is.EqualTo(topCorner.text));
+                cards[0].SetFaceDown();
+                cards[0].SetSelected(true);
+                Assert.That(cards[0].transform.Find("CardFrame").GetComponent<Outline>().useGraphicAlpha, Is.False,
+                    "Selection must remain visible over the translucent card frame.");
+                Assert.That(topCorner.text, Is.Empty, "Selection must not reveal a face.");
+                Assert.That(cards[0].transform.Find("SuitPips").GetComponent<Text>().text, Is.Empty);
+                Assert.That(cards[0].transform.Find("CardBackPattern").gameObject.activeSelf, Is.True);
+                view.Public.ActivePlayerId = "guest";
+                InvokePrivate(screen, "HandlePublicState", view.Public);
+                Assert.That(GetPrivateField<Text>(screen, "_status").text, Does.Contain("Waiting for Guest"));
+
+            }
+            finally
+            {
+                ResetNetworkManager(manager);
+                if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EditorHostAndAndroidGuestCompleteConfiguredLanRound()
+        {
+            var serverUrl = Environment.GetEnvironmentVariable("ALZHEIMER_ANDROID_ROUND_SERVER_URL");
+            var progressPath = Environment.GetEnvironmentVariable("ALZHEIMER_ANDROID_ROUND_PROGRESS_PATH");
+            if (string.IsNullOrWhiteSpace(serverUrl) || string.IsNullOrWhiteSpace(progressPath))
+                Assert.Ignore("Set ALZHEIMER_ANDROID_ROUND_SERVER_URL and ALZHEIMER_ANDROID_ROUND_PROGRESS_PATH for device acceptance.");
+
+            SceneManager.LoadScene("MainMenu");
+            yield return null;
+            yield return null;
+            var manager = GetNetworkManager(out var created);
+            manager.Disconnect();
+            try
+            {
+                manager.Connect(serverUrl);
+                yield return WaitForAcceptance(() => manager.IsConnected, "Editor connection");
+                manager.CreateRoom("Editor acceptance host", 1, 2);
+                yield return WaitForAcceptance(() => manager.Lobby?.LocalPlayerId != null, "host room identity");
+                File.WriteAllText(progressPath, JsonConvert.SerializeObject(new
+                {
+                    roomCode = manager.Lobby.Code,
+                    instruction = "Android: connect, join this room, wait for match start, peek two cards, then play your turn and call Alzheimer."
+                }));
+                yield return WaitForAcceptance(() => manager.Lobby.Players.Length == 2, "Android joins", 300f);
+                Assert.That(manager.Lobby.Players[0].PlayerId, Is.EqualTo(manager.LocalPlayerId));
+                manager.StartMatch();
+                yield return WaitForAcceptance(() => manager.PrivateGame?.OwnHand?.Length == 4, "match private deal");
+                Assert.That(manager.PrivateGame.OwnHand, Has.All.Matches<CardSlotViewV1>(slot => slot.KnownCard == null));
+                var peek = GameplayCommandV1.Create(GameplayActionV1.PeekInitialCards);
+                peek.FirstHandIndex = 0;
+                peek.SecondHandIndex = 1;
+                yield return SubmitAcceptance(manager, peek);
+                yield return WaitForAcceptance(() => manager.PublicGame.Phase == GamePhaseV1.AwaitingDraw,
+                    "Android initial peeks", 300f);
+                Assert.That(manager.PublicGame.ActivePlayerId, Is.EqualTo(manager.LocalPlayerId));
+                yield return SubmitAcceptance(manager, GameplayCommandV1.Create(GameplayActionV1.DrawCard));
+                Assert.That(manager.PrivateGame.PendingDrawnCard, Is.Not.Null);
+                yield return SubmitAcceptance(manager, GameplayCommandV1.Create(GameplayActionV1.DiscardDrawnCard));
+                yield return SubmitAcceptance(manager, GameplayCommandV1.Create(GameplayActionV1.EndTurn));
+                Assert.That(manager.PublicGame.Phase, Is.EqualTo(GamePhaseV1.AwaitingReactionResolution));
+                var done = GameplayCommandV1.Create(GameplayActionV1.MarkReactionDone);
+                done.ReactionWindowId = manager.PublicGame.ReactionWindowId;
+                yield return SubmitAcceptance(manager, done);
+                yield return WaitForAcceptance(() => manager.PublicGame.ActivePlayerId != manager.LocalPlayerId
+                    && manager.PublicGame.Phase == GamePhaseV1.AwaitingDraw, "Android next turn", 60f);
+                Assert.That(manager.PrivateGame.PendingDrawnCard, Is.Null);
+                File.WriteAllText(progressPath, JsonConvert.SerializeObject(new
+                {
+                    roomCode = manager.Lobby.Code,
+                    instruction = "Android turn: draw, reveal, discard, then CALL ALZHEIMER. Editor will complete its final turn."
+                }));
+                yield return WaitForAcceptance(() => manager.PublicGame.IsFinalTurnMode
+                    && manager.PublicGame.ActivePlayerId == manager.LocalPlayerId, "Android call", 300f);
+                Assert.That(manager.PublicGame.CallerId, Is.Not.EqualTo(manager.LocalPlayerId));
+                yield return SubmitAcceptance(manager, GameplayCommandV1.Create(GameplayActionV1.DrawCard));
+                yield return SubmitAcceptance(manager, GameplayCommandV1.Create(GameplayActionV1.DiscardDrawnCard));
+                yield return SubmitAcceptance(manager, GameplayCommandV1.Create(GameplayActionV1.EndTurn));
+                yield return WaitForAcceptance(() => manager.PublicGame.LastCompletedRound != null, "round scoring");
+                var result = manager.PublicGame.LastCompletedRound;
+                Assert.That(result.Reason, Is.EqualTo(RoundCompletionReasonV1.FinalTurnsCompleted));
+                Assert.That(result.Scores, Has.Length.EqualTo(2));
+                Assert.That(result.RevealedHands, Has.Length.EqualTo(2));
+                foreach (var score in result.Scores)
+                    Assert.That(score.CumulativeScore, Is.EqualTo(score.AdjustedRoundScore));
+                File.WriteAllText(progressPath, JsonConvert.SerializeObject(new
+                {
+                    roomCode = manager.Lobby.Code,
+                    instruction = "Round scored. Inspect both clients; write a file at progressPath + .ack to finish and disconnect.",
+                    roundNumber = result.RoundNumber,
+                    scores = result.Scores
+                }));
+                yield return WaitForAcceptance(() => File.Exists(progressPath + ".ack"), "device result inspection", 300f);
+            }
+            finally
+            {
+                manager.Disconnect();
+                if (created)
+                    UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
+        private static IEnumerator WaitForAcceptance(Func<bool> condition, string stage, float seconds = 30f)
+        {
+            var deadline = Time.realtimeSinceStartup + seconds;
+            while (!condition() && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(condition(), Is.True, "Acceptance timed out at: " + stage);
+        }
+
+        private static IEnumerator SubmitAcceptance(NetworkManager manager, GameplayCommandV1 command)
+        {
+            var accepted = false;
+            string rejection = null;
+            void OnAccepted(Guid id) { if (id == command.CommandId) accepted = true; }
+            void OnRejected(string error) { rejection = error; }
+            manager.CommandAccepted += OnAccepted;
+            manager.CommandRejected += OnRejected;
+            try
+            {
+                manager.SubmitCommand(command);
+                yield return WaitForAcceptance(() => accepted || rejection != null, command.Action.ToString());
+                Assert.That(rejection, Is.Null, "Server rejected " + command.Action);
+                Assert.That(accepted, Is.True);
+            }
+            finally
+            {
+                manager.CommandAccepted -= OnAccepted;
+                manager.CommandRejected -= OnRejected;
             }
         }
 
@@ -851,7 +1098,7 @@ namespace Alzheimer.Client.Tests
         private static Text FindActionLabel(Transform root, string label)
         {
             foreach (var text in root.GetComponentsInChildren<Text>(true))
-                if (text.text != null && text.text.Contains(label))
+                if (text.gameObject.activeInHierarchy && text.text != null && text.text.Contains(label))
                     return text;
             return null;
         }

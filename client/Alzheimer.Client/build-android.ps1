@@ -1,5 +1,6 @@
 param(
-    [string]$UnityExe
+    [string]$UnityExe,
+    [switch]$Interactive
 )
 
 $ErrorActionPreference = "Stop"
@@ -31,9 +32,11 @@ if (-not $UnityExe -or -not (Test-Path $UnityExe)) {
 New-Item -ItemType Directory -Path (Split-Path -Parent $output) -Force | Out-Null
 $log = Join-Path $project "build-android.log"
 
-$unityArguments = @(
-    "-batchmode",
-    "-nographics",
+$unityArguments = @()
+if (-not $Interactive) {
+    $unityArguments += @("-batchmode", "-nographics")
+}
+$unityArguments += @(
     "-quit",
     "-projectPath", $project,
     "-executeMethod", "Alzheimer.Client.Editor.BuildAndroid.Build",
