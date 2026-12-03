@@ -7,6 +7,7 @@ namespace Alzheimer.Client.UI
 {
     public sealed class MainMenuScreen : MonoBehaviour
     {
+        private const string ServerUrl = "https://alzheimer-server.onrender.com";
         private Text _status;
         private InputField _serverUrl;
         private InputField _name;
@@ -49,7 +50,10 @@ namespace Alzheimer.Client.UI
 
             AddCaption(panel.transform, "SERVER ADDRESS", 0.25f, 0.64f);
             _serverUrl = CreateInput(panel.transform, "ServerURL", "Server URL", 0.25f, 0.57f);
-            _serverUrl.text = PlayerPrefs.GetString("Alzheimer.ServerUrl", "http://192.168.1.10:5050");
+            _serverUrl.text = ServerUrl;
+            _serverUrl.readOnly = true;
+            _serverUrl.interactable = false;
+            _serverUrl.textComponent.fontSize = 28;
             AddCaption(panel.transform, "YOUR NAME", 0.25f, 0.46f);
             _name = CreateInput(panel.transform, "DisplayName", "Display name", 0.25f, 0.39f);
             _name.text = PlayerPrefs.GetString("Alzheimer.PlayerName", "Player");
@@ -99,9 +103,8 @@ namespace Alzheimer.Client.UI
 
         private void Connect()
         {
-            PlayerPrefs.SetString("Alzheimer.ServerUrl", _serverUrl.text.Trim());
             PlayerPrefs.SetString("Alzheimer.PlayerName", _name.text.Trim());
-            _network?.Connect(_serverUrl.text.Trim());
+            _network?.Connect(ServerUrl);
         }
 
         private void CreateRoom()

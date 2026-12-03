@@ -241,7 +241,7 @@ The generated Unity project is at `client/Alzheimer.Client`.
 1. Open Unity Hub and choose **Open** -> `D:\Users\abdal\Desktop\Alzheimer\client\Alzheimer.Client`.
 2. Use Unity **6000.6.10f1**. Let Package Manager restore packages.
 3. Open `Assets/Scenes/MainMenu.unity` and press **Play**.
-4. Enter the server address and your name, choose **CONNECT**, then create a room or join with its code.
+4. Enter your name, choose **CONNECT**, then create a room or join with its code. The mobile server address is fixed to `https://alzheimer-server.onrender.com` and cannot be edited; saved server addresses are ignored.
 5. Once two players are present, the host chooses **START MATCH**; both clients enter GameTable automatically. Select two hand cards and confirm the initial peek. During a turn, **DRAW CARD** automatically shows the private draw for five seconds; discard it, keep it in a selected hand slot, or activate an available ability. Then choose **END TURN** or **CALL ALZHEIMER**. See the validation record for checks already completed and live cases still pending.
 
 The UI uses uGUI, a 1920×1080 Scale With Screen Size canvas, safe-area handling, and landscape layout (owner decision 2026-12-03). The table and hand occupy the left side, with actions on the right. Cards have rounded ivory faces, red/black suit symbols, corner ranks, number pips and patterned opaque backs. Hand identities remain hidden except during short authorized reveals. The starter script remains outside the Unity project for reference; the runtime UI is implemented in `Assets/Scripts/UI/`.

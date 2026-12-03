@@ -530,6 +530,19 @@ This release build was not installed or tested on a physical phone. Earlier icon
 installation evidence above refers to the previous build. Physical touch and
 remaining live multiplayer acceptance checks remain open.
 
+Mobile server address (2026-12-03): the Unity menu displays the fixed address
+`https://alzheimer-server.onrender.com` in a read-only, disabled field. Connect
+uses the constant directly and ignores previous saved server addresses.
+Added a Play Mode regression check with an old LAN address saved in PlayerPrefs.
+Validation executed:
+- `dotnet run --project tests/Alzheimer.SmokeTests`: 1,869 assertions passed.
+- Unity 6000.6.10f1 batch Play Mode (`-runTests -testPlatform PlayMode`):
+  43 passed, zero failed, two opt-in skips; results in
+  `builds/validation/fixed-server-tests.xml`, log alongside it.
+- `./client/Alzheimer.Client/build-android.ps1 -UnityExe 'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe'`:
+  fresh Android APK succeeded at `builds/android/Alzheimer.apk`.
+No fresh phone installation or live Render connection verification performed.
+
 Root web configuration (2026-12-03): local browser server configuration now lives in repository-root .env.local, loaded by web/next.config.ts. Root .env.example is tracked; local values remain ignored. Deployment and web-local environment variables retain precedence. No gameplay or Unity changes.
 Validation for root configuration: npm run test (38 passed), npm run build (passed), dotnet run --project tests/Alzheimer.SmokeTests (passed), and dotnet run --project tests/Alzheimer.Server.IntegrationTests (236 assertions passed). Verified the root environment URL is embedded in the generated browser JavaScript. No fresh Unity or device validation for this web-only change.
 Shared root environment configuration (2026-12-03): renamed the local file to .env for both web URL and server CORS. Server reads ALZHEIMER_ALLOWED_ORIGINS from the root file as a fallback to hosting/command-line settings, with unchanged origin validation. Root .env.example documents both keys; Docker excludes local env files. Added integration coverage for file discovery, quotes, precedence and validation.

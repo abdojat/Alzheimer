@@ -24,6 +24,34 @@ namespace Alzheimer.Client.Tests
     public sealed class SceneBootstrapPlayModeTests
     {
         [Test]
+        public void MenuUsesFixedReadOnlyServerAddressDespiteSavedPreference()
+        {
+            const string key = "Alzheimer.ServerUrl";
+            var hadPreference = PlayerPrefs.HasKey(key);
+            var previousAddress = PlayerPrefs.GetString(key);
+            var manager = GetNetworkManager(out var created);
+            var root = new GameObject("FixedServerMenu", typeof(RectTransform));
+            try
+            {
+                PlayerPrefs.SetString(key, "http://192.168.1.10:5050");
+                var menu = root.AddComponent<MainMenuScreen>();
+                menu.Initialize(root);
+                var address = GetPrivateField<InputField>(menu, "_serverUrl");
+                Assert.That(address.text, Is.EqualTo("https://alzheimer-server.onrender.com"));
+                Assert.That(address.readOnly, Is.True);
+                Assert.That(address.interactable, Is.False);
+            }
+            finally
+            {
+                if (hadPreference) PlayerPrefs.SetString(key, previousAddress);
+                else PlayerPrefs.DeleteKey(key);
+                UnityEngine.Object.DestroyImmediate(root);
+                ResetNetworkManager(manager);
+                if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
+        [Test]
         public void ClosedRoomClearsGameplayAndLobbyAndMenuAllowsAnotherRoom()
         {
             var manager = GetNetworkManager(out var created);
