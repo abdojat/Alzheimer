@@ -1,4 +1,4 @@
-using Alzheimer.Client.Game;
+﻿using Alzheimer.Client.Game;
 using Alzheimer.Client.Networking;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -81,9 +81,14 @@ namespace Alzheimer.Client.UI
 
         private static void EnsureCamera()
         {
-            if (Camera.main != null) return;
+            if (Camera.main != null)
+            {
+                if (Object.FindAnyObjectByType<AudioListener>() == null) Camera.main.gameObject.AddComponent<AudioListener>();
+                return;
+            }
             var cameraObject = new GameObject("UICamera");
             var camera = cameraObject.AddComponent<Camera>();
+            cameraObject.AddComponent<AudioListener>();
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.035f, 0.055f, 0.09f);
             camera.orthographic = true;

@@ -14,6 +14,9 @@ namespace Alzheimer.Client.UI
         public bool IsRevealed { get; private set; }
 
         internal bool SuppressNextTap;
+        private Vector2 _layoutTarget, _layoutFrom;
+        private float _layoutUntil;
+        private bool _layoutInitialized;
         private float _flipUntil;
         private Button _button;
         private Text _label;
@@ -45,8 +48,27 @@ namespace Alzheimer.Client.UI
             Selected?.Invoke(this);
         }
 
+        public void SetLayout(Vector2 point, Vector2 size)
+        {
+            var rect = (RectTransform)transform;
+            rect.sizeDelta = size;
+            if (_layoutInitialized && _layoutTarget == point) return;
+            _layoutFrom = rect.anchoredPosition;
+            _layoutTarget = point;
+            if (!_layoutInitialized || TablePresentationSettings.ReducedMotion)
+            { rect.anchoredPosition = point; _layoutUntil = 0f; }
+            else _layoutUntil = Time.unscaledTime + .18f;
+            _layoutInitialized = true;
+        }
+
         private void Update()
         {
+            if (_layoutUntil > 0f)
+            {
+                var layoutProgress = TablePresentationSettings.ReducedMotion ? 1f : Mathf.Clamp01(1f - (_layoutUntil - Time.unscaledTime) / .18f);
+                ((RectTransform)transform).anchoredPosition = Vector2.Lerp(_layoutFrom, _layoutTarget, TablePresentationSettings.Ease(layoutProgress));
+                if (layoutProgress >= 1f) _layoutUntil = 0f;
+            }
             if (_flipUntil <= 0f) return;
             var remaining = _flipUntil - Time.unscaledTime;
             if (remaining <= 0f || TablePresentationSettings.ReducedMotion)

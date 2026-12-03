@@ -9,6 +9,35 @@ namespace Alzheimer.Client.Tests
     public sealed class RoundTableTests
     {
         [Test]
+        public void MotionEndpointsAndLocalSettingsDoNotAlterProjection()
+        {
+            var go = new GameObject("Motion", typeof(RectTransform));
+            var volume = TablePresentationSettings.Volume;
+            var reduced = TablePresentationSettings.ReducedMotion;
+            try
+            {
+                var motion = go.AddComponent<CardMotionView>(); motion.Initialize();
+                var from = new Vector2(-300, -200); var to = new Vector2(30, 40);
+                motion.Begin(from, to, .28f, 35, 0, null);
+                Assert.That(motion.Rect.anchoredPosition, Is.EqualTo(from));
+                motion.Tick(Time.unscaledTime + 1);
+                Assert.That(Vector2.Distance(motion.Rect.anchoredPosition, to), Is.LessThan(.001f), "RectTransform float round-trip tolerance");
+                Assert.That(motion.IsRunning, Is.False);
+                TablePresentationSettings.Volume = 8; Assert.That(TablePresentationSettings.Volume, Is.EqualTo(1));
+                TablePresentationSettings.Volume = -2; Assert.That(TablePresentationSettings.Volume, Is.Zero);
+                TablePresentationSettings.ReducedMotion = true; Assert.That(TablePresentationSettings.ReducedMotion, Is.True);
+                foreach (var name in new[] { "draw", "place", "discard", "flip", "reaction", "invalid", "ability", "swap", "call", "complete" })
+                    Assert.That(Resources.Load<AudioClip>("TableAudio/" + name), Is.Not.Null);
+            }
+            finally
+            {
+                TablePresentationSettings.Volume = volume;
+                TablePresentationSettings.ReducedMotion = reduced;
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
         public void ConfirmedKingMotionIsOpaqueBoundedAndCancellable()
         {
             var go = new GameObject("AnimatedTable", typeof(RectTransform));

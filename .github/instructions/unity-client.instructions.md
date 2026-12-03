@@ -1,4 +1,4 @@
----
+﻿---
 applyTo: "client/Alzheimer.Client/**"
 ---
 # Unity Android client instructions
@@ -44,3 +44,21 @@ single-client connectivity do not establish two-client full-round acceptance.
 - Verify landscape 16:9 and wide-phone safe areas, MainMenu/Back/navigation, card selection, conventional card faces/hidden backs, and meaningful UI statuses.
 - Use Android-compatible libraries (IL2CPP/AOT constraints); don't assume ASP.NET's full SignalR client works in Unity without validating.
 - Test in Editor and build APK if Unity is available; if not, list exact manual Unity checks without claiming success.
+
+
+## Round-table presentation (2026-12-03)
+
+- Seats use stable player IDs and rotate only presentation, with local bottom.
+  `SeatLayoutCalculator` owns geometry; `PlayerSeatView` reuses hand-index views.
+- Opponent seats consume public hand counts, never private knowledge or hidden IDs.
+  Magnification always uses opaque artwork. King targets are direct card taps.
+- `PublicTransitionReceived` has a separate monotonic gate because an invocation
+  response may apply a snapshot before its broadcast. Preserve both orderings.
+- Optional public `presentation` metadata supplies accepted action endpoints only.
+  Keep faces restricted to public discards or the existing local timed reveals.
+- `TableAnimationCoordinator` cancels obsolete pooled motion on newer sequences;
+  animations never delay input, server deadlines or authoritative reconciliation.
+- Settings/audio are local. Respect reduced motion in all new effects. Ten original
+  sounds live in Resources/TableAudio; retain their redistribution notice.
+- Latest source Play Mode evidence: roundtable-d5.xml, 37 pass / 0 fail / 2 skips.
+  APK/live acceptance must be recorded separately in docs/ROUND_TABLE_REDESIGN.md.

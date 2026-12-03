@@ -17,6 +17,7 @@ namespace Alzheimer.Client.UI
         private float _bannerUntil;
         private PublicGameViewV1 _previous;
         private PublicGameViewV1 _pendingDeal;
+        private int _dealtRound;
         private int _round;
         private long _sequence;
         public int ActiveMotionCount { get; private set; }
@@ -49,8 +50,10 @@ namespace Alzheimer.Client.UI
 
         private void Deal(PublicGameViewV1 view)
         {
+            if (_dealtRound == view.RoundNumber) return;
             if (view.Phase == GamePhaseV1.WaitingForInitialPeeks && view.Players != null)
                 {
+                    _dealtRound = view.RoundNumber;
                     var hostIndex = Array.FindIndex(view.Players, p => p.PlayerId == view.HostPlayerId);
                     if (hostIndex < 0) hostIndex = 0;
                     for (var card = 0; card < 4; card++)
@@ -72,6 +75,8 @@ namespace Alzheimer.Client.UI
             Cancel();
             var view = update.View;
             var action = update.Presentation;
+            if (view?.Phase == GamePhaseV1.WaitingForInitialPeeks && _dealtRound != view.RoundNumber)
+                _pendingDeal = view;
             if (action != null)
             {
                 var player = view?.Players == null ? null : Array.Find(view.Players, p => p.PlayerId == action.PlayerId);

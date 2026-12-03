@@ -13,6 +13,8 @@ namespace Alzheimer.Client.UI
         public readonly List<CardView> Cards = new List<CardView>();
         private Text _name;
         private Image _badge;
+        private Outline _outline;
+        private bool _active;
         private RectTransform _rect;
 
         public void Initialize(string playerId)
@@ -22,6 +24,9 @@ namespace Alzheimer.Client.UI
             _badge = gameObject.AddComponent<Image>();
             _badge.sprite = RoundTableLayout.OvalSprite;
             _badge.raycastTarget = false;
+            _outline = gameObject.AddComponent<Outline>();
+            _outline.effectDistance = new Vector2(2, -2);
+            _outline.useGraphicAlpha = false;
             _name = RoundTableLayout.Label(transform, "SeatStatus", 22);
             _name.rectTransform.anchorMin = new Vector2(0f, 0.7f);
             _name.rectTransform.anchorMax = Vector2.one;
@@ -42,6 +47,12 @@ namespace Alzheimer.Client.UI
         {
             var done = Array.IndexOf(view.ReactionDonePlayerIds ?? Array.Empty<string>(), PlayerId) >= 0;
             var active = view.ActivePlayerId == PlayerId;
+            _active = active;
+            _outline.effectColor = active ? new Color(1f, .8f, .3f) : local ? new Color(.3f,.7f,.6f) : Color.clear;
+            _name.rectTransform.anchorMin = new Vector2(0f, local ? 0f : .7f);
+            _name.rectTransform.anchorMax = new Vector2(1f, local ? .3f : 1f);
+            Hand.anchorMin = new Vector2(0f, local ? .32f : 0f);
+            Hand.anchorMax = new Vector2(1f, local ? 1f : .68f);
             _name.text = player.DisplayName + (local ? " · YOU" : "")
                 + (view.HostPlayerId == PlayerId ? " · HOST" : "")
                 + (active ? " · TURN" : "") + (done ? " · DONE" : "")
@@ -51,6 +62,13 @@ namespace Alzheimer.Client.UI
             _badge.color = active ? new Color(0.35f, 0.38f, 0.12f, 0.85f)
                 : local ? new Color(0.05f, 0.35f, 0.32f, 0.8f) : new Color(0.02f, 0.14f, 0.15f, 0.65f);
             Reconcile(player.HandCount, selectable, selected);
+        }
+
+        private void Update()
+        {
+            if (!_active || _outline == null) return;
+            var alpha = TablePresentationSettings.ReducedMotion ? 1f : .65f + .35f * Mathf.Sin(Time.unscaledTime * 3f);
+            _outline.effectColor = new Color(1f, .8f, .3f, alpha);
         }
 
         public void Reconcile(int count, bool selectable, Action<CardView> selected)
@@ -86,8 +104,7 @@ namespace Alzheimer.Client.UI
                 var bounds = SeatLayoutCalculator.CardRect(i, count, space);
                 var rect = (RectTransform)Cards[i].transform;
                 rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-                rect.sizeDelta = bounds.size;
-                rect.anchoredPosition = bounds.center;
+                Cards[i].SetLayout(bounds.center, bounds.size);
             }
         }
     }

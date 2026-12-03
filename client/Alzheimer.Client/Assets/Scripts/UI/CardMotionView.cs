@@ -41,7 +41,7 @@ namespace Alzheimer.Client.UI
             Rect.anchoredPosition = Vector2.Lerp(_from, _to, eased) + normal * (_arc * Mathf.Sin(t * Mathf.PI));
             Rect.localScale = Vector3.one * (1f + .12f * Mathf.Sin(t * Mathf.PI));
             Rect.localRotation = Quaternion.Euler(0, 0, 8f * Mathf.Sin(t * Mathf.PI));
-            if (t >= 1f) Stop();
+            if (t >= 1f) { Rect.anchoredPosition = _to; Stop(); }
             return IsRunning;
         }
         public void Stop()

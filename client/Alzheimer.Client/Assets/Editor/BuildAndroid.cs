@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Xml.Linq;
 using UnityEditor.Android;
@@ -113,6 +113,10 @@ namespace Alzheimer.Client.Editor
                 else
                     cleartext?.Remove();
 
+                if (!System.Linq.Enumerable.Any(manifest.Root.Elements("uses-permission"),
+                    permission => (string)permission.Attribute(AndroidNamespace + "name") == "android.permission.VIBRATE"))
+                    manifest.Root.Add(new XElement("uses-permission",
+                        new XAttribute(AndroidNamespace + "name", "android.permission.VIBRATE")));
                 manifest.Save(manifestPath);
             }
         }

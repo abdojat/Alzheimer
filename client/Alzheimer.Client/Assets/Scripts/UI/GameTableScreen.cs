@@ -12,6 +12,10 @@ namespace Alzheimer.Client.UI
     {
         private string _kingTargetPlayerId;
         private int _kingTargetIndex = -1;
+        private TableFeedback _feedback;
+        private GameObject _resultOverlay;
+        private Transform _resultParent;
+        private bool _roomUnavailable;
         private TableAnimationCoordinator _animations;
         private RoundTableLayout _table;
         private Text _turn;
@@ -72,6 +76,7 @@ namespace Alzheimer.Client.UI
             _drawnCardImage = privateDrawLabel.transform.parent.GetComponent<Image>();
             _drawnArtwork = new PlayingCardArtwork(privateDrawLabel.transform.parent);
             HideDrawnArtwork();
+            _feedback = panel.gameObject.AddComponent<TableFeedback>();
             _animations = panel.gameObject.AddComponent<TableAnimationCoordinator>();
             _animations.Initialize(_table, (RectTransform)_drawPileLabel.transform.parent, (RectTransform)_discardPileLabel.transform.parent);
 
@@ -92,7 +97,7 @@ namespace Alzheimer.Client.UI
             var actionViewport = new GameObject("ActionViewport");
             actionViewport.transform.SetParent(panel.transform, false);
             var actionRect = actionViewport.AddComponent<RectTransform>();
-            actionRect.anchorMin = new Vector2(0.79f, 0.15f);
+            actionRect.anchorMin = new Vector2(0.79f, 0.18f);
             actionRect.anchorMax = new Vector2(0.99f, 0.77f);
             actionRect.offsetMin = actionRect.offsetMax = Vector2.zero;
             actionViewport.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.01f);
@@ -123,9 +128,18 @@ namespace Alzheimer.Client.UI
             scroll.content = contentRect;
             _actionParent = actionContent.transform;
 
-            var leave = CreateButton(panel.transform, "Leave", "LEAVE TABLE", 26, new Vector2(0.89f, 0.075f), LeaveTable);
-            leave.GetComponent<RectTransform>().sizeDelta = new Vector2(330f, 72f);
+            var leave = CreateButton(panel.transform, "Leave", "LEAVE TABLE", 26, new Vector2(0.89f, 0.045f), LeaveTable);
+            leave.GetComponent<RectTransform>().sizeDelta = new Vector2(330f, 60f);
             leave.GetComponent<Image>().color = new Color(0.12f, 0.18f, 0.21f);
+
+            var results = panel.gameObject.AddComponent<RoundResultsPanel>();
+            results.Initialize(panel.transform);
+            _resultOverlay = results.Panel;
+            _resultParent = results.Content;
+            var settings = panel.gameObject.AddComponent<TableSettingsPanel>();
+            settings.Initialize(panel.transform);
+            var settingsButton = CreateButton(panel.transform, "Settings", "SETTINGS", 24, new Vector2(.89f,.115f), settings.Show);
+            settingsButton.GetComponent<RectTransform>().sizeDelta = new Vector2(330, 60);
 
             _network = UnityEngine.Object.FindAnyObjectByType<NetworkManager>();
             if (_network != null)
@@ -238,6 +252,8 @@ namespace Alzheimer.Client.UI
         private void HandleRoomClosed()
         {
             _animations.Cancel();
+            _table.DismissMagnifier();
+            _roomUnavailable = true;
             ClearKingTarget();
             _submissionPending = false;
             _pendingCommandId = null;
@@ -257,6 +273,8 @@ namespace Alzheimer.Client.UI
                 if (message.StartsWith("Connection lost:", StringComparison.Ordinal))
                 {
                     _animations.Cancel();
+                    _table.DismissMagnifier();
+                    _roomUnavailable = true;
                     _submissionPending = false;
                     _pendingCommandId = null;
                     _initialRevealRequested = false;
@@ -288,6 +306,7 @@ namespace Alzheimer.Client.UI
         private void HandleTransition(GamePublicUpdateV1 update)
         {
             _animations.Apply(update);
+            _feedback.Apply(update);
         }
 
         private void HandlePublicState(PublicGameViewV1 publicView)
@@ -470,6 +489,12 @@ namespace Alzheimer.Client.UI
                 Destroy(child.gameObject);
             }
 
+            for (var i = _resultParent.childCount - 1; i >= 0; i--)
+            {
+                var child = _resultParent.GetChild(i);
+                child.gameObject.SetActive(false); Destroy(child.gameObject);
+            }
+            _resultOverlay.SetActive(false);
             var publicView = privateView.Public;
             if (publicView == null)
                 return;
@@ -611,6 +636,10 @@ namespace Alzheimer.Client.UI
             if (publicView.MatchCompleted)
                 text.AppendLine("Match winners: " + FormatPlayerQueue(publicView, publicView.WinnerPlayerIds));
 
+            _resultOverlay.SetActive(true);
+            _resultOverlay.transform.SetAsLastSibling();
+            var previousParent = _actionParent;
+            _actionParent = _resultParent;
             var dismiss = CreateActionButton("HIDE ROUND RESULTS", () =>
             {
                 _dismissedResultRound = result.RoundNumber;
@@ -618,6 +647,7 @@ namespace Alzheimer.Client.UI
             });
             dismiss.interactable = !_submissionPending;
             AddInfoBlock(text.ToString());
+            _actionParent = previousParent;
         }
 
         private void RenderAbilityResolution(PlayerGameViewV1 privateView)
@@ -665,7 +695,7 @@ namespace Alzheimer.Client.UI
         private bool CanTargetKing()
         {
             var view = _network?.PrivateGame;
-            return !_submissionPending && view?.Public?.ActivePlayerId == _network?.LocalPlayerId
+            return !_roomUnavailable && !_submissionPending && view?.Public?.ActivePlayerId == _network?.LocalPlayerId
                 && view.Public.Phase == GamePhaseV1.AwaitingAbilityResolution
                 && view.PendingDrawnCard?.Rank == CardRankV1.King
                 && view.AbilityDeadlineUtc > DateTimeOffset.UtcNow;
@@ -731,7 +761,7 @@ namespace Alzheimer.Client.UI
 
         private bool CanSelectHand(PlayerGameViewV1 view)
         {
-            if (_submissionPending || view?.Public == null || view.OwnHand == null)
+            if (_roomUnavailable || _submissionPending || view?.Public == null || view.OwnHand == null)
                 return false;
 
             var publicView = view.Public;
@@ -995,7 +1025,7 @@ namespace Alzheimer.Client.UI
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
             rect.sizeDelta = Vector2.zero;
-            button.interactable = !_submissionPending;
+            button.interactable = !_roomUnavailable && !_submissionPending;
             var layout = button.gameObject.AddComponent<LayoutElement>();
             layout.preferredHeight = 82f;
             return button;
@@ -1237,6 +1267,7 @@ namespace Alzheimer.Client.UI
             text.alignment = TextAnchor.MiddleCenter;
             text.color = Color.white;
             text.raycastTarget = false;
+            text.supportRichText = false;
             return text;
         }
 
