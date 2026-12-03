@@ -1,3 +1,7 @@
+Release v1.2.0 (2026-12-03): adds the official Android launcher artwork,
+adaptive icons at all six densities, legacy fallbacks, and build-time icon validation.
+Android app version is 1.2.0 (version code 2). See the roadmap for validation.
+
 Release v1.1.0 (2026-12-03): ordinary hands now have 10-unit gaps between cards.
 Includes the round table, card animations, tap-to-draw and reaction dragging.
 Fresh validation: 1,869 core assertions, 219 SignalR assertions, and Unity Play Mode
@@ -383,3 +387,12 @@ Live Leave Room/scored-round retest is pending owner operation. Nothing pushed o
 Owner-requested redeployment of the room fix: bundled ADB install returned Success
 again and standalone `am start` launched the latest APK. Actual scored-round and
 special-ability acceptance remain open; see ROUND_TABLE_REDESIGN.md for the full record.
+
+Android launcher icon setup (2026-12-03): official artwork is
+`Assets/Art/Icons/AlzheimerAppIcon.png`. Unity Player Settings now assign both
+adaptive layers at all six densities; the Android build callback generates legacy
+fallback resources because Unity 6000.6 removed the old legacy/round settings.
+The fresh ARM64 development APK built and installed successfully; the new icon
+was visually verified on the phone home screen; the owner confirmed app-drawer visibility.
+See the Android launcher icon record in [the roadmap](docs/DEVELOPMENT_ROADMAP.md)
+for commands, resources, safe-area sizing and evidence.

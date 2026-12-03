@@ -417,3 +417,90 @@ Executed validation:
 Release APK: builds/android/Alzheimer.apk. No physical-device install, touch
 acceptance or live multiplayer device session was performed for this release.
 Remaining live checks in ROUND_TABLE_REDESIGN.md remain open.
+
+
+### Android launcher icon (2026-12-03)
+
+Official source: `Assets/Art/Icons/AlzheimerAppIcon.png`, copied byte-for-byte
+from the supplied `icon.png` (source preserved). `AndroidLauncherIcons.Configure`
+uses Unity Editor APIs to import it as a texture and assign the generated
+1024px adaptive background/foreground layers to every Android Player Settings
+slot. The artwork fills the central 72/108 adaptive viewport using uniform scaling.
+Card hands and center cards stay central; launcher masks may trim peripheral
+corners. The background extends the sampled wooden rim without a white frame.
+The owner requested removing the padding after rejecting green and white surrounds.
+
+Unity 6000.6.10f1 removed legacy/round Player Settings slots. The supported
+`IPostGenerateGradleAndroidProject` callback supplies legacy `app_icon.png`
+resources at ldpi/mdpi/hdpi/xhdpi/xxhdpi/xxxhdpi (36/48/72/96/144/192px).
+Adaptive layers use 81/108/162/216/324/432px. Android uses its own adaptive
+launcher mask for round icons; there is no separate round setting in this version.
+The Android build entry point validates every adaptive assignment before building.
+Use menu Alzheimer > Android > Configure Launcher Icons to regenerate and
+Validate Launcher Icons to check saved assignments.
+
+Executed checks:
+- Unity 6000.6.10f1 `-batchmode -nographics -quit -projectPath
+  D:/Users/abdal/Desktop/Alzheimer/client/Alzheimer.Client -executeMethod
+  Alzheimer.Client.Editor.AndroidLauncherIcons.Configure -logFile
+  D:/Users/abdal/Desktop/Alzheimer/builds/validation/android-icons.log`: exit 0,
+  all six two-layer assignments validated. Initial compile caught removed legacy
+  APIs; those calls were removed before the successful validation/build.
+- `dotnet run --project tests/Alzheimer.SmokeTests`: 1,869 assertions passed.
+- `./client/Alzheimer.Client/build-android.ps1 -UnityExe
+  'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe'`: final fresh
+  ARM64 IL2CPP development build passed. Log: builds/validation/android-icons-build.log.
+- Inspected actual APK PNG dimensions: all six legacy resources and twelve
+  adaptive layer resources present. Exported adaptive XML references the correct
+  background/foreground. `aapt dump badging` confirms unchanged package
+  `com.yourstudio.alzheimer`, min SDK 26 and arm64-v8a.
+- APK: builds/android/Alzheimer.apk, SHA256
+  `1C25D300BA31DC766E5ED56B83E18B7F6FB2561857C2DB7A3F0B051FBE009431`.
+- Bundled ADB `install -r builds/android/Alzheimer.apk`: Success on phone model
+  2502FRA65G, connection serial wglvtw79cikbvojv. Captured/visually inspected
+  builds/validation/android-icon-home.png: new icon visible on home screen.
+  Owner confirmed the icon appears everywhere, including the app drawer; phone denies ADB input injection.
+- `git diff --check`: passed. Unity Play Mode/gameplay tests were not rerun.
+
+Scenes, networking, game rules, UI layout and package identifier were unchanged.
+Existing assets and GUIDs were preserved. No push or merge performed.
+
+Final appearance revision: owner confirmed icon visibility everywhere but rejected
+the green surround. Regenerated the background in white, rebuilt successfully
+and reinstalled with ADB (Success). Final SHA256 is recorded above.
+
+Final padding removal: enlarged artwork from 42% to 72/108 of the adaptive
+canvas and replaced white padding with sampled wood. Unity configuration and
+ARM64 development build passed; ADB reinstall returned Success. The original
+PNG is unchanged; Android launcher masks can trim peripheral corners.
+
+### v1.2.0 minor release (2026-12-03)
+
+Owner requested pushing the pending launcher icon work and publishing a minor
+release. Release tag: `v1.2.0`. Android version is now `1.2.0`, version code `2`,
+set by the Android build entry point and saved in Player Settings.
+
+Fresh executed validation:
+- `dotnet run --project tests/Alzheimer.SmokeTests`: 1,869 assertions passed.
+- `dotnet run --project tests/Alzheimer.Server.IntegrationTests -c Release`:
+  219 assertions passed.
+- `./client/Alzheimer.Client/build-android.ps1 -UnityExe
+  'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe'`: fresh ARM64
+  IL2CPP development APK succeeded, including icon validation and freshness check.
+  Preserved log: `builds/validation/release-v1.2.0-build.log`.
+- Unity 6000.6.10f1 `-batchmode -nographics -projectPath
+  D:/Users/abdal/Desktop/Alzheimer/client/Alzheimer.Client -runTests
+  -testPlatform PlayMode -testResults
+  D:/Users/abdal/Desktop/Alzheimer/builds/validation/release-v1.2.0.xml
+  -logFile D:/Users/abdal/Desktop/Alzheimer/builds/validation/release-v1.2.0-tests.log`:
+  inspected XML: 42 passed, zero failed, two opt-in skips.
+- `aapt dump badging builds/android/Alzheimer.apk`: versionName `1.2.0`,
+  versionCode `2`, unchanged package `com.yourstudio.alzheimer`, min SDK 26,
+  native code `arm64-v8a`.
+- `git diff --check`: passed.
+
+Release APK: `builds/android/Alzheimer.apk`, SHA256
+`6F3256DC4D5788C65CE3BCFECF4C5B7CA2F10D41E4E545BB8369E74E9CBCA0C4`.
+This release build was not installed or tested on a physical phone. Earlier icon
+installation evidence above refers to the previous build. Physical touch and
+remaining live multiplayer acceptance checks remain open.

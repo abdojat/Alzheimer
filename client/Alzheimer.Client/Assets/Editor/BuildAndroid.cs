@@ -13,6 +13,7 @@ namespace Alzheimer.Client.Editor
         public static void Build()
         {
             ConfigureAndroid();
+            AndroidLauncherIcons.Validate();
 
             var output = GetArgument("-output");
             if (string.IsNullOrWhiteSpace(output))
@@ -49,6 +50,8 @@ namespace Alzheimer.Client.Editor
                 NamedBuildTarget.Android,
                 "com.yourstudio.alzheimer");
             PlayerSettings.productName = "Alzheimer";
+            PlayerSettings.bundleVersion = "1.2.0";
+            PlayerSettings.Android.bundleVersionCode = 2;
             ConfigureLandscapeOrientation();
             PlayerSettings.SetScriptingBackend(
                 NamedBuildTarget.Android,
