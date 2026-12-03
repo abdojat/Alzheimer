@@ -16,7 +16,17 @@ Command: `Unity.exe -batchmode -nographics -projectPath client/Alzheimer.Client
 The new Chromium layout regression passed at 1280x800, 844x390 and 390x844,
 including 12-card hands. `cd web; npx playwright test e2e/layout.spec.ts
 e2e/abilities.spec.ts` passed all three tests, including real 2–10-player rooms
-and J/Q/K/reaction dragging. No fresh APK build or physical-device check is claimed.
+and J/Q/K/reaction dragging.
+
+Deployment follow-up (2026-12-04): source commit `34a40ce` pushed to GitHub
+`main`. `./client/Alzheimer.Client/build-android.ps1 -UnityExe
+'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe'` completed
+successfully and confirmed a fresh ARM64 IL2CPP development APK at
+`builds/android/Alzheimer.apk`. Bundled SDK `adb -s wglvtw79cikbvojv install -r
+builds/android/Alzheimer.apk` returned Success on the connected 2502FRA65G phone.
+`adb shell am start -n com.yourstudio.alzheimer/com.unity3d.player.UnityPlayerActivity`
+launched the app and `adb shell pidof com.yourstudio.alzheimer` returned PID 15821.
+Physical touch and multiplayer layout acceptance were not repeated.
 
 ## Browser client - 2026-12-03
 
