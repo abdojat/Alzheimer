@@ -432,6 +432,36 @@ try
     Check(view.MatchCompleted && view.WinnerPlayerIds.Count > 0,
         "two SignalR clients complete a full match without real-time deadline waits");
 
+    var guestRestart = await guest.Connection.InvokeAsync<StartMatchResponseV1>("StartMatchV1");
+    Check(!guestRestart.Accepted && guestRestart.ErrorCode == "HostOnly",
+        "only the room host can restart a completed match");
+    var restarts = await Task.WhenAll(
+        host.Connection.InvokeAsync<StartMatchResponseV1>("StartMatchV1"),
+        host.Connection.InvokeAsync<StartMatchResponseV1>("StartMatchV1"));
+    Check(restarts.Count(result => result.Accepted) == 1
+        && restarts.Count(result => result.ErrorCode == "MatchAlreadyStarted") == 1,
+        "concurrent restart requests create exactly one fresh match");
+    var restarted = restarts.Single(result => result.Accepted);
+    var fresh = restarted.PublicView!;
+    Check(!fresh.MatchCompleted && fresh.RoundNumber == 1 && fresh.LastCompletedRound is null
+        && fresh.WinnerPlayerIds.Count == 0 && fresh.Players.All(player => player.CumulativeScore == 0),
+        "restart clears final results, winners and cumulative scores");
+    Check(fresh.HostPlayerId == view.HostPlayerId && fresh.ActivePlayerId == view.HostPlayerId
+        && fresh.DeckCount == view.DeckCount
+        && fresh.Players.Select(player => player.PlayerId).SequenceEqual(view.Players.Select(player => player.PlayerId))
+        && fresh.Players.All(player => player.HandCount == 4)
+        && fresh.Phase == GamePhase.WaitingForInitialPeeks,
+        "restart retains players, host and settings and deals a new initial round");
+    var restartedGuestPublic = await ReadUntil(guest.PublicUpdates.Reader, update => update.Sequence == restarted.StateSequence);
+    var restartedGuestPrivate = await ReadUntil(guest.PrivateUpdates.Reader, update => update.Sequence == restarted.StateSequence);
+    Check(restartedGuestPublic.View.RoundNumber == 1 && !restartedGuestPublic.View.MatchCompleted
+        && restartedGuestPrivate.View.OwnHand.All(slot => slot.KnownCard is null),
+        "restart broadcasts fresh public and private state to the other player without old knowledge");
+    Check((await Submit(host, GameplayActionTypeV1.PeekInitialCards, first: 0, second: 1)).Accepted
+        && (await Submit(guest, GameplayActionTypeV1.PeekInitialCards, first: 0, second: 1)).Accepted
+        && (await Submit(host, GameplayActionTypeV1.DrawCard)).Accepted,
+        "both clients can peek and the host can play in the restarted match");
+
     await using (var switching = CreateClient(uri).Connection)
     {
         await switching.StartAsync();

@@ -90,6 +90,12 @@ test("real Jack, Queen, blind King and reaction drag through the authoritative h
         await expect(host.getByRole("dialog")).toHaveCount(0);
         await expect(host.locator('[data-local="true"] .face')).toHaveCount(0);
         await expect(guest.locator('[data-local="true"] .face')).toHaveCount(0);
+        await expect(guest.getByRole("dialog", { name: "Your card was switched" })).toBeVisible();
+        await expect(host.locator(".swap-notice")).toContainText("Ability Host, card 1");
+        await expect(guest.getByRole("dialog")).toContainText("Ability Guest, card 2");
+        await guest.getByRole("button", { name: "Confirm", exact: true }).click();
+        await expect(host.locator(".motion-card")).toHaveCount(2);
+        await expect(host.locator(".motion-card")).toHaveCount(0, { timeout: 5000 });
         await host
             .getByRole("button", { name: "End turn", exact: true })
             .click();

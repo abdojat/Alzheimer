@@ -31,6 +31,7 @@ export function PlayingCard({
     return (
         <motion.button
             type="button"
+            data-hand-index={index}
             className={cn(
                 "playing-card",
                 card ? "face" : "back",

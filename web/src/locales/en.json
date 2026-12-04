@@ -144,5 +144,13 @@
         "AbilityWindowExpired": "The ability deadline passed.",
         "MatchAlreadyStarted": "The match has already started.",
         "UnsupportedProtocolVersion": "This client and server use incompatible protocol versions."
-    }
+    },
+    "swapPositions": "{name}, card {index} ↔ {target}, card {targetIndex}",
+    "cardSwitched": "Your card was switched",
+    "swapHidden": "A King swapped these two positions. Both cards stay face down; your incoming card is unknown.",
+    "matchEndedHint": "The lowest total score wins. Start again in this room or leave the room.",
+    "matchThreshold": "{names} reached 100 or more points. The match is over.",
+    "youWon": "You won!",
+    "startAgain": "Start again",
+    "hostRestartHint": "The host can start a fresh match for everyone in this room."
 }

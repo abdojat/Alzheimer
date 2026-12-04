@@ -1,10 +1,11 @@
 import React, { StrictMode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, renderHook, act, screen, fireEvent, cleanup } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { ActionBar } from "@/components/game/ActionBar";
 import { PlayingCard } from "@/components/game/PlayingCard";
 import { RoundTable } from "@/components/game/RoundTable";
+import { useGameAnimations } from "@/hooks/useGameAnimations";
 import { GameTimer } from "@/components/game/GameTimer";
 import { useGameStore } from "@/store/gameStore";
 import { gameConnection } from "@/services/gameConnection";
@@ -177,4 +178,57 @@ it("Strict Mode presentation mount/unmount never starts or disposes the shared c
     ui.unmount();
     expect(connect).not.toHaveBeenCalled();
     expect(disconnect).not.toHaveBeenCalled();
+});
+
+it("notifies a King target without showing hand values", () => {
+    const view = publicView();
+    useGameStore.setState({ publicView: view, privateView: privateView(), publicSequence: 1, privateSequence: 1 });
+    useGameStore.getState().applyPublic({ protocolVersion: 1, sequence: 2, view, events: [],
+        presentation: { action: Action.ResolveKingAbility, playerId: "guest", handIndex: 2, targetPlayerId: "host", targetHandIndex: 1 } });
+    const { container } = wrap(<RoundTable />);
+    expect(screen.getByRole("dialog", { name: "Your card was switched" })).toBeDefined();
+    expect(screen.getAllByText(/Guest, card 3.*Host, card 2/).length).toBeGreaterThan(0);
+    expect(container.querySelectorAll(".player-seat .face")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("shows final tied winners, sorted totals and a working leave action", () => {
+    const view = { ...publicView(), matchCompleted: true, winnerPlayerIds: ["host", "guest"],
+        lastCompletedRound: { roundNumber: 1, reason: 1 as const, callerId: null,
+            scores: [ { playerId: "third", baseScore: 60, adjustedRoundScore: 120, cumulativeScore: 120 },
+                { playerId: "host", baseScore: 10, adjustedRoundScore: 20, cumulativeScore: 20 },
+                { playerId: "guest", baseScore: 10, adjustedRoundScore: 20, cumulativeScore: 20 } ],
+            revealedHands: [], requiredFinalTurnPlayerIds: [], pendingFinalTurnPlayerIds: [] } };
+    useGameStore.setState({ publicView: view, privateView: privateView(), publicSequence: 1, privateSequence: 1 });
+    const leave = vi.spyOn(gameConnection, "leave").mockResolvedValue(undefined);
+    const start = vi.spyOn(gameConnection, "start").mockResolvedValue(undefined);
+    wrap(<RoundTable />);
+    expect(screen.getByText("You won!")).toBeDefined();
+    expect(screen.getByText(/Winner\(s\): Host.*Guest/)).toBeDefined();
+    expect(screen.getByText("third reached 100 or more points. The match is over.")).toBeDefined();
+    expect(screen.getAllByRole("row")[1].textContent).toContain("Host");
+    fireEvent.click(screen.getByRole("button", { name: "Leave room" }));
+    expect(leave).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+    expect(start).toHaveBeenCalledOnce();
+});
+
+
+it("keeps both face-down King motions for the full slower duration across server updates", () => {
+    vi.useFakeTimers();
+    try {
+        useGameStore.setState({ publicView: publicView(), motionSequence: 4,
+            presentation: { action: Action.ResolveKingAbility, playerId: "host", handIndex: 1, targetPlayerId: "guest", targetHandIndex: 2 } });
+        const hook = renderHook(() => useGameAnimations());
+        expect(hook.result.current).toHaveLength(2);
+        expect(hook.result.current[0].duration).toBe(1.8);
+        expect(hook.result.current[0].from).toEqual(hook.result.current[1].to);
+        expect(hook.result.current[0].to).toEqual(hook.result.current[1].from);
+        act(() => { vi.advanceTimersByTime(600); useGameStore.setState({ motionSequence: 5, presentation: null }); });
+        expect(hook.result.current).toHaveLength(2);
+        act(() => vi.advanceTimersByTime(1400));
+        expect(hook.result.current).toHaveLength(0);
+        hook.unmount();
+    } finally { vi.useRealTimers(); }
 });

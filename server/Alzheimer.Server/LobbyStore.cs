@@ -176,7 +176,7 @@ public sealed class LobbyStore
         {
             if (!IsCurrentMembership(room, connectionId))
                 return (new StartMatchResponseV1(1, null, false, "NotInRoom", null, null), null);
-            if (room.Engine is not null)
+            if (room.Engine is not null && !room.Engine.GetPublicView().MatchCompleted)
                 return (new StartMatchResponseV1(1, room.UpdateSequence, false, "MatchAlreadyStarted", null, null), null);
             if (player.PlayerId != room.HostPlayerId)
                 return (new StartMatchResponseV1(1, null, false, "HostOnly", null, null), null);

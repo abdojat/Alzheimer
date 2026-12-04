@@ -144,5 +144,13 @@
         "AbilityWindowExpired": "انتهى وقت القدرة.",
         "MatchAlreadyStarted": "بدأت المباراة بالفعل.",
         "UnsupportedProtocolVersion": "إصدار البروتوكول غير متوافق بين العميل والخادم."
-    }
+    },
+    "swapPositions": "{name}، الورقة {index} ↔ {target}، الورقة {targetIndex}",
+    "cardSwitched": "تم تبديل ورقتك",
+    "swapHidden": "بدّل الشايب هذين الموضعين. تبقى الورقتان مخفيتين، وورقتك الجديدة مجهولة.",
+    "matchEndedHint": "يفوز صاحب أقل مجموع نقاط. العب مجدداً في هذه الغرفة أو غادرها.",
+    "matchThreshold": "وصل {names} إلى 100 نقطة أو أكثر. انتهت المباراة.",
+    "youWon": "لقد فزت!",
+    "startAgain": "العب مجدداً",
+    "hostRestartHint": "يمكن للمضيف بدء مباراة جديدة للجميع في هذه الغرفة."
 }

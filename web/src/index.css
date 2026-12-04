@@ -1345,3 +1345,6 @@ td:last-child { font-family: var(--display); font-size: 1.4rem; }
 
 .brand > span { background: var(--ink); padding: 3px 12px; border-radius: 16px; line-height: 1.15; }
 .brand small { line-height: 1.5; }
+
+.swap-notice { text-align: center; padding: .6rem; background: var(--reward); color: var(--ink); border-radius: 12px; font-weight: 800; }
+.match-outcome { padding: 1rem; border: 2px solid var(--ink); border-radius: 16px; background: var(--reward); color: var(--ink); }

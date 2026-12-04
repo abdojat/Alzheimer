@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGameStore } from "@/store/gameStore";
 import { Action, EventType } from "@/types/protocol";
 import { seatPositions } from "@/lib/game/presentation";
@@ -16,6 +16,9 @@ interface MotionCard {
     duration: number;
 }
 export function useGameAnimations() {
+    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const swapUntil = useRef(0);
+    useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
     const sequence = useGameStore((s) => s.motionSequence);
     const [cards, setCards] = useState<MotionCard[]>([]);
     const systemReduced = useReducedMotion();
@@ -26,6 +29,8 @@ export function useGameAnimations() {
         const v = s.publicView;
         const p = s.presentation;
         if (!v) return;
+        if (!reduced && Date.now() < swapUntil.current && p?.action !== Action.ResolveKingAbility) return;
+        if (timerRef.current) clearTimeout(timerRef.current);
         const positions = seatPositions(
             v.players.length,
             v.players.findIndex((p) => p.playerId === s.localPlayerId),
@@ -35,6 +40,17 @@ export function useGameAnimations() {
                 x: 50,
                 y: 50,
             };
+        const slot = (id: string, index: number | null) => {
+            const element = Array.from(document.querySelectorAll<HTMLElement>("[data-player-id]"))
+                .find((el) => el.dataset.playerId === id)
+                ?.querySelector<HTMLElement>(`[data-hand-index="${index}"]`);
+            const table = document.querySelector(".table-wrap")?.getBoundingClientRect();
+            const rect = element?.getBoundingClientRect();
+            return rect && table?.width && table.height
+                ? { x: (rect.left + rect.width / 2 - table.left) / table.width * 100,
+                    y: (rect.top + rect.height / 2 - table.top) / table.height * 100 }
+                : seat(id);
+        };
         const draw = { x: 46, y: 48 };
         const discard = { x: 54, y: 48 };
         const motions: MotionCard[] = [];
@@ -61,8 +77,10 @@ export function useGameAnimations() {
                 move(draw, owner);
             }
             if (p.action === Action.ResolveKingAbility && p.targetPlayerId) {
-                move(owner, seat(p.targetPlayerId), 0.45);
-                move(seat(p.targetPlayerId), owner, 0.45);
+                const from = slot(p.playerId, p.handIndex);
+                const to = slot(p.targetPlayerId, p.targetHandIndex);
+                move(from, to, 1.8);
+                move(to, from, 1.8);
             }
             if (p.action === Action.ThrowReactionCard) {
                 move(owner, discard);
@@ -85,6 +103,7 @@ export function useGameAnimations() {
             sequence === 1
         )
             positions.forEach((pos) => move(draw, pos, 0.4));
+        if (p?.action === Action.ResolveKingAbility) swapUntil.current = Date.now() + 2000;
         setCards(reduced ? [] : motions);
         if (motions.length)
             feedback(
@@ -92,8 +111,8 @@ export function useGameAnimations() {
                     (e) => e.type === EventType.IncorrectReactionThrow,
                 ),
             );
-        const timer = setTimeout(() => setCards([]), 550);
-        return () => clearTimeout(timer);
+        timerRef.current = setTimeout(() => setCards([]), Math.max(550, ...motions.map((m) => m.duration * 1000 + 200)));
+
     }, [sequence, reduced]);
     return cards;
 }

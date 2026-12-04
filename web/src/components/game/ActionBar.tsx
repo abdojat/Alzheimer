@@ -66,6 +66,7 @@ export function ActionBar({
                 ? "doneIrreversible"
                 : "reactionHint",
         );
+    if (view.matchCompleted) return <aside className="action-bar"><strong>{t("matchComplete")}</strong><p>{t("matchEndedHint")}</p></aside>;
     return (
         <aside className="action-bar">
             <span className="eyebrow">

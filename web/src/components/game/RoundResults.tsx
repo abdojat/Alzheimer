@@ -3,6 +3,8 @@ import { useTranslations } from "next-intl";
 import type { PublicView } from "@/types/protocol";
 import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { useGameActions } from "@/hooks/useGameActions";
+import { useGameStore } from "@/store/gameStore";
 import { PlayingCard } from "./PlayingCard";
 export function RoundResults({
     view,
@@ -14,6 +16,9 @@ export function RoundResults({
     onOpenChange: (open: boolean) => void;
 }) {
     const t = useTranslations();
+    const actions = useGameActions();
+    const pending = useGameStore((s) => s.pending);
+    const localId = useGameStore((s) => s.localPlayerId);
     const result = view.lastCompletedRound;
     if (!result) return null;
     const name = (id: string) =>
@@ -35,6 +40,11 @@ export function RoundResults({
                     : t("resultsHint")
             }
         >
+            {view.matchCompleted && <section className="match-outcome" role="status">
+                <h2>{t(view.winnerPlayerIds.includes(localId ?? "") ? "youWon" : "matchComplete")}</h2>
+                <p>{t("matchThreshold", { names: result.scores.filter((s) => s.cumulativeScore >= 100).map((s) => name(s.playerId)).join(" / ") })}</p>
+                <p>{t("matchEndedHint")}</p>
+            </section>}
             <p>{t(result.reason === 1 ? "drawExhausted" : "finalCompleted")}</p>
             <div className="results-table">
                 <table>
@@ -47,9 +57,9 @@ export function RoundResults({
                         </tr>
                     </thead>
                     <tbody>
-                        {result.scores.map((s) => (
+                        {[...result.scores].sort((a, b) => a.cumulativeScore - b.cumulativeScore).map((s) => (
                             <tr key={s.playerId}>
-                                <th>{name(s.playerId)}</th>
+                                <th>{view.matchCompleted && view.winnerPlayerIds.includes(s.playerId) ? "\u{1F3C6} " : ""}{name(s.playerId)}</th>
                                 <td>{s.baseScore}</td>
                                 <td>{s.adjustedRoundScore}</td>
                                 <td>{s.cumulativeScore}</td>
@@ -72,6 +82,12 @@ export function RoundResults({
                     </div>
                 </section>
             ))}
+            {view.matchCompleted && <>
+                {localId === view.hostPlayerId
+                    ? <Button disabled={pending} onClick={() => void actions.start()}>{t("startAgain")}</Button>
+                    : <p>{t("hostRestartHint")}</p>}
+                <Button disabled={pending} onClick={() => void actions.leave()}>{t("leaveRoom")}</Button>
+            </>}
             <Button onClick={() => onOpenChange(false)}>
                 {t("closeResults")}
             </Button>

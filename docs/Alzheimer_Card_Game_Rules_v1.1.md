@@ -16,6 +16,13 @@
 - **Round scores accumulate across rounds**. When **any player's cumulative score reaches or exceeds 100**, the **match ends**.
 - The player with the **lowest cumulative score** wins the match. If multiple players are tied for the lowest cumulative score, **all tied players win**.
 
+### After a completed match
+
+Owner decision (2026-12-04): players may leave the room, or the host may start
+again with the same room, players and deck settings. Starting again creates a
+fresh match at round 1 with all cumulative scores reset to zero, fresh hands and
+private initial peeks. The host starts as usual. An active match cannot be restarted.
+
 ## 2. Players and decks
 
 | Setting | Rule |

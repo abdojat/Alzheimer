@@ -837,3 +837,31 @@ Owner-requested phone deployment: bundled ADB `install -r builds/android/Alzheim
 returned Success on model 2502FRA65G; `am start` launched UnityPlayerActivity.
 This records installation and launch only; visual/touch gameplay acceptance
 was not performed by the agent.
+
+
+### Web match-end and King feedback (2026-12-04)
+
+Completed browser presentation milestone: server-confirmed match completion shows
+who reached >=100, all lowest-score winners (including ties), sorted totals and a
+leave-room action. The finished table stops prompting for turns; results remain
+reopenable. Existing server scoring and room lifecycle are unchanged.
+
+King swaps retain public source/destination player names and numbered positions
+until the next round, notify the target through a dismissible dialog, and move
+two face-down backs between exact rendered slots over 1.8 seconds (formerly .45).
+Ordinary snapshots do not interrupt the motion. Reduced-animation users retain
+the position notice. No hidden identities are added to public presentation.
+
+Executed validation:
+- `dotnet run --project tests/Alzheimer.SmokeTests`: 1,869 assertions passed.
+- In `web/`, `npm run test`: 43 tests passed, including match ties/exit,
+  King popup/privacy and slower motion persistence.
+- In `web/`, `npm run build`: passed.
+- In `web/`, `npx playwright test e2e/abilities.spec.ts`: passed (one real
+  two-browser hub test covering J/Q/K, target popup, public swap positions,
+  face-down motion and reaction drag). An initial run failed an ambiguous test
+  status selector; narrowed to the swap notice before the passing rerun.
+
+No Unity/Android build or physical-device validation was performed for this web-only change.
+
+Completed-match restart: the host can start a fresh match in the same room, retaining players and deck settings while resetting scores, hands and private knowledge. Active matches cannot be restarted. Fresh validation: dotnet run --project tests/Alzheimer.SmokeTests passed 1,869 assertions; dotnet run --project tests/Alzheimer.Server.IntegrationTests passed 259 assertions, including host-only and concurrent restart checks; npm run test in web passed 43 tests.

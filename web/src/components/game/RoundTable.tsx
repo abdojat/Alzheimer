@@ -31,6 +31,7 @@ export function RoundTable() {
     const [target, setTarget] = useState<Target | null>(null);
     const [swapOpen, setSwapOpen] = useState(false);
     const [expandedPlayer, setExpandedPlayer] = useState<string | null>(null);
+    const [dismissedSwap, setDismissedSwap] = useState(-1);
     const [dismissedRound, setDismissedRound] = useState(0);
     const [showDrawUntil, setShowDrawUntil] = useState(0);
     const gesture = useRef<{
@@ -53,6 +54,12 @@ export function RoundTable() {
         gesture.current = null;
         setDrag(null);
     }, [s.publicSequence]);
+    useEffect(() => {
+        if (!view?.lastCompletedRound) {
+            setDismissedRound(0);
+            setDismissedSwap(-1);
+        }
+    }, [view?.lastCompletedRound]);
     const drawnId = own?.pendingDrawnCard?.physicalCardId;
     useEffect(() => {
         setShowDrawUntil(drawnId ? Date.now() + 5000 : 0);
@@ -135,8 +142,20 @@ export function RoundTable() {
     }
     const name = (playerId: string) =>
         view.players.find((p) => p.playerId === playerId)?.displayName ?? "";
+    const swap = s.lastSwap?.presentation;
+    const swapText = swap ? t("swapPositions", {
+        name: name(swap.playerId), index: (swap.handIndex ?? 0) + 1,
+        target: name(swap.targetPlayerId ?? ""), targetIndex: (swap.targetHandIndex ?? 0) + 1,
+    }) : "";
     return (
         <>
+            {swap && <p className="swap-notice" role="status">{swapText}</p>}
+            <Modal open={!!swap && swap.targetPlayerId === id && dismissedSwap !== s.lastSwap?.sequence}
+                onOpenChange={(open) => { if (!open) setDismissedSwap(s.lastSwap!.sequence); }}
+                title={t("cardSwitched")} description={swapText}>
+                <p>{t("swapHidden")}</p>
+                <Button onClick={() => setDismissedSwap(s.lastSwap!.sequence)}>{t("confirm")}</Button>
+            </Modal>
             {drag && (
                 <div
                     className="gesture-preview"
@@ -242,7 +261,7 @@ export function RoundTable() {
                                 animate={{
                                     left: `${card.to.x}%`,
                                     top: `${card.to.y}%`,
-                                    opacity: 0,
+                                    opacity: [1, 1, 1, 0],
                                 }}
                                 exit={{ opacity: 0 }}
                                 transition={{ duration: card.duration }}

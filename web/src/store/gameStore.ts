@@ -36,6 +36,7 @@ interface Session {
     reveal: Reveal | null;
     presentation: Presentation | null;
     motionSequence: number;
+    lastSwap: { sequence: number; presentation: Presentation } | null;
     lastEvents: PublicUpdate["events"];
     setRoom: (room: LobbySnapshot) => void;
     clearRoom: (notice?: string) => void;
@@ -55,6 +56,7 @@ const empty = {
     reveal: null,
     presentation: null,
     motionSequence: -1,
+    lastSwap: null,
     lastEvents: [],
 };
 export const useGameStore = create<Session>((set, get) => ({
@@ -85,13 +87,17 @@ export const useGameStore = create<Session>((set, get) => ({
             !update.view.players.some((p) => p.playerId === s.localPlayerId)
         )
             return;
+        const restarted = !!s.publicView?.matchCompleted && !update.view.matchCompleted;
         set({
             publicView: update.view,
             publicSequence: update.sequence,
             presentation: update.presentation,
             motionSequence: update.sequence,
             lastEvents: update.events,
-            ...(s.publicView?.roundNumber !== update.view.roundNumber ||
+            ...(update.presentation?.action === Action.ResolveKingAbility
+                ? { lastSwap: { sequence: update.sequence, presentation: update.presentation } }
+                : restarted || s.publicView?.roundNumber !== update.view.roundNumber ? { lastSwap: null } : {}),
+            ...(restarted || s.publicView?.roundNumber !== update.view.roundNumber ||
             update.presentation?.action === Action.ResolveKingAbility
                 ? { reveal: null }
                 : {}),

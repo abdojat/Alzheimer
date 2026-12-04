@@ -1,3 +1,8 @@
+Web match-end and King feedback (2026-12-04): final results explain the 100-point
+threshold, highlight all winners, sort totals and offer leaving the room. King
+swaps show public card-position labels, a target-player popup and slower face-down
+motion between exact slots. See the roadmap for validation.
+
 Release v1.4.0: the party-card redesign now includes six-digit numeric room
 codes on web and Android. Codes keep leading zeroes, use numeric keyboards,
 and accept Arabic/Persian keyboard digits. Android version code is 4.
