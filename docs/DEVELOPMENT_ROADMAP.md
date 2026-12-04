@@ -865,3 +865,5 @@ Executed validation:
 No Unity/Android build or physical-device validation was performed for this web-only change.
 
 Completed-match restart: the host can start a fresh match in the same room, retaining players and deck settings while resetting scores, hands and private knowledge. Active matches cannot be restarted. Fresh validation: dotnet run --project tests/Alzheimer.SmokeTests passed 1,869 assertions; dotnet run --project tests/Alzheimer.Server.IntegrationTests passed 259 assertions, including host-only and concurrent restart checks; npm run test in web passed 43 tests.
+
+Web King-swap notification timeout (2026-12-04): target popup and public notice clear after five seconds. Validation: web npm test -- --reporter=dot (44 passed), npm run typecheck passed; dotnet run --project tests/Alzheimer.SmokeTests (1,869 passed).

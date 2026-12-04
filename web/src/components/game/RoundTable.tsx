@@ -32,6 +32,15 @@ export function RoundTable() {
     const [swapOpen, setSwapOpen] = useState(false);
     const [expandedPlayer, setExpandedPlayer] = useState<string | null>(null);
     const [dismissedSwap, setDismissedSwap] = useState(-1);
+    useEffect(() => {
+        const swap = s.lastSwap;
+        if (!swap) return;
+        const timer = setTimeout(() => {
+            if (useGameStore.getState().lastSwap === swap)
+                useGameStore.setState({ lastSwap: null });
+        }, 5000);
+        return () => clearTimeout(timer);
+    }, [s.lastSwap]);
     const [dismissedRound, setDismissedRound] = useState(0);
     const [showDrawUntil, setShowDrawUntil] = useState(0);
     const gesture = useRef<{

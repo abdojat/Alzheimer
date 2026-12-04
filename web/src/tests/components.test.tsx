@@ -193,6 +193,25 @@ it("notifies a King target without showing hand values", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+it("dismisses King swap feedback after five seconds", () => {
+    vi.useFakeTimers();
+    try {
+        const view = publicView();
+        useGameStore.setState({ publicView: view, privateView: privateView() });
+        useGameStore.getState().applyPublic({ protocolVersion: 1, sequence: 2, view, events: [],
+            presentation: { action: Action.ResolveKingAbility, playerId: "guest", handIndex: 2, targetPlayerId: "host", targetHandIndex: 1 } });
+        wrap(<RoundTable />);
+        act(() => vi.advanceTimersByTime(4999));
+        expect(screen.getByRole("dialog", { name: "Your card was switched" })).toBeDefined();
+        act(() => vi.advanceTimersByTime(1));
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(document.querySelector(".swap-notice")).toBeNull();
+    } finally {
+        cleanup();
+        vi.useRealTimers();
+    }
+});
+
 it("shows final tied winners, sorted totals and a working leave action", () => {
     const view = { ...publicView(), matchCompleted: true, winnerPlayerIds: ["host", "guest"],
         lastCompletedRound: { roundNumber: 1, reason: 1 as const, callerId: null,

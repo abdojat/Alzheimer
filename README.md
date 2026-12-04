@@ -478,3 +478,5 @@ Standalone `dotnet build client/Alzheimer.Client/Alzheimer.Client.slnx -c Releas
 failed on a missing generated Temp assembly-attributes file; Unity compilation
 and Play Mode succeeded. Physical-phone appearance and touch checks are pending.
 Android build: `./client/Alzheimer.Client/build-android.ps1 -UnityExe 'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe'` succeeded with the fresh APK check; output `builds/android/Alzheimer.apk`. No phone installation performed.
+
+Web King-swap feedback now dismisses automatically after five seconds (2026-12-04).
