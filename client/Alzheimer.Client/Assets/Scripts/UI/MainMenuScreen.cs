@@ -25,7 +25,11 @@ namespace Alzheimer.Client.UI
         {
             var panel = CreatePanel(root.transform, "Background", GameTheme.Background);
             PartyBackdrop.Menu(panel.transform);
-            CreateButton(panel.transform, "Language", "English / \u0627\u0644\u0639\u0631\u0628\u064a\u0629", 24, new Vector2(.25f,.60f), ClientLanguage.Toggle);
+            var language = CreateButton(panel.transform, "Language", "English / \u0627\u0644\u0639\u0631\u0628\u064a\u0629", 24, new Vector2(0, 1), ClientLanguage.Toggle);
+            var languageRect = language.GetComponent<RectTransform>();
+            languageRect.pivot = new Vector2(0, 1);
+            languageRect.anchoredPosition = new Vector2(24, -20);
+            languageRect.sizeDelta = new Vector2(280, 64);
             var title = CreateText(panel.transform, "Title", "ALZHEIMER", 76);
             title.fontStyle = FontStyle.Normal;
             title.rectTransform.localRotation = Quaternion.Euler(0, 0, -3);

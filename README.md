@@ -487,3 +487,9 @@ phone layout validation remain pending. See docs/DEVELOPMENT_ROADMAP.md.
 Android language validation (2026-12-04): Unity Play Mode passed 51 tests, zero
 failures, two skips. A fresh APK built, installed and launched on the connected
 phone. Arabic visual/touch acceptance remains pending.
+
+Mobile language fixes (2026-12-04): moved the language selector to the upper-left
+menu corner, clear of decorative cards and room controls. Added Arabic control,
+validation, turn, countdown, result and settings-toggle translations.
+Validation: core smoke 1,869 assertions; Unity Play Mode 52 passed, zero failed,
+two opt-in skips. See docs/DEVELOPMENT_ROADMAP.md. No fresh APK/device check.

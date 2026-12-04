@@ -887,3 +887,23 @@ Success on the connected phone, then `shell am start -n
 com.yourstudio.alzheimer/com.unity3d.player.UnityPlayerActivity` succeeded.
 Installation/launch does not establish visual Arabic or touch acceptance.
 Dynamic-message coverage and complete bidirectional layout remain pending.
+
+### Mobile language placement and translation fixes (2026-12-04)
+
+Menu language selector now uses a compact 280x64 button anchored in the
+upper-left corner, away from decorative cards and room controls. Added missing
+Arabic labels, lobby validation, phase instructions, settings ON/OFF states and
+anchored dynamic-message translations for turns, room summaries, countdowns,
+reaction ranks and results. Captured player names and leading room-code zeroes
+are preserved. No gameplay changes.
+
+Executed validation:
+- dotnet run --project tests/Alzheimer.SmokeTests: 1,869 assertions passed.
+- Unity 6000.6.10f1 -batchmode -nographics -projectPath client/Alzheimer.Client -runTests -testPlatform PlayMode -testResults builds/validation/language-fixes.xml -logFile builds/validation/language-fixes.log: 52 passed, zero failed, two opt-in skips.
+- Initial Unity runs caught an editing encoding error in MainMenuScreen.cs;
+  restored the original UTF-8 source and reapplied the placement change before
+  the successful run.
+- No fresh Android build, installation or physical-phone visual/touch check.
+
+Full bidirectional layout and translation of arbitrary server diagnostic text
+remain outside this fix; existing language support acceptance remains open.

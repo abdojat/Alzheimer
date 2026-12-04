@@ -262,8 +262,106 @@ namespace Alzheimer.Client.UI
             if (!Arabic || string.IsNullOrEmpty(value)) return value;
             if (Translations.TryGetValue(value, out var translated)) return translated;
             var lines = value.Split('\n');
-            for (var i=0;i<lines.Length;i++) if (Translations.TryGetValue(lines[i],out translated)) lines[i]=translated;
+            for (var i = 0; i < lines.Length; i++) lines[i] = TranslateLine(lines[i]);
             return string.Join("\n",lines);
+        }
+        private static readonly Dictionary<string, string> AdditionalTranslations = new Dictionary<string, string>
+        {
+            { "YOUR NAME", "اسمك" }, { "CREATE ROOM", "إنشاء غرفة" },
+            { "JOIN ROOM", "انضمام لغرفة" }, { "LEAVE ROOM", "مغادرة الغرفة" },
+            { "DRAW CARD", "اسحب ورقة" }, { "END TURN", "أنه الدور" },
+            { "CALL ALZHEIMER", "أعلن ألزهايمر" }, { "ACTIVATE ABILITY", "فعّل القدرة" },
+            { "THROW SELECTED CARD", "ارم الورقة المحددة" },
+            { "Deck count (1-4)", "عدد الرزم (1-4)" }, { "Max players (2-10)", "عدد اللاعبين (2-10)" },
+            { "Sound volume", "مستوى الصوت" }, { "Vibration", "الاهتزاز" },
+            { "Room closed", "أُغلقت الغرفة" }, { "Action rejected", "رُفض الإجراء" },
+            { "Check your details", "تحقق من البيانات" }, { "Unable to continue", "تعذر المتابعة" },
+            { "Tap outside to close", "اضغط خارج النافذة للإغلاق" },
+            { "Connecting automatically. Retrying when the server is available...", "جار الاتصال تلقائياً. ستتم إعادة المحاولة عند توفر الخادم..." },
+            { "Deck count must be 1-4.", "يجب أن يكون عدد الرزم بين 1 و4." },
+            { "Max players must be 2-10.", "يجب أن يكون عدد اللاعبين بين 2 و10." },
+            { "Display name must be 1-24 characters.", "يجب أن يكون الاسم بين حرف واحد و24 حرفاً." },
+            { "Enter a 6-digit room code.", "أدخل رمز غرفة من ستة أرقام." },
+            { "Leaving room?", "جار مغادرة الغرفة..." },
+            { "The active match ended because a player disconnected.", "انتهت المباراة بسبب انقطاع اتصال أحد اللاعبين." },
+            { "Your cards stay hidden.", "تبقى أوراقك مخفية." },
+            { "Choose two cards to peek at. Remember them.", "اختر ورقتين للاطلاع عليهما وتذكرهما." },
+            { "Draw a card to begin your turn.", "اسحب ورقة لبدء دورك." },
+            { "View your draw, then keep it or discard it.", "شاهد ورقتك ثم احتفظ بها أو ارمها." },
+            { "Choose a target for your special card.", "اختر هدفاً لقدرة ورقتك." },
+            { "End your turn, or call Alzheimer.", "أنه دورك أو أعلن ألزهايمر." },
+            { "Drag a hand card onto the discard pile, or choose Done.", "اسحب ورقة إلى رزمة المهملات أو اختر انتهيت." },
+            { "One last turn. Reactions are closed.", "دور أخير. الرمي مغلق." },
+            { "Round complete. Compare your scores.", "اكتملت الجولة. قارن النقاط." },
+            { "Waiting for the next turn.", "بانتظار الدور التالي." },
+            { "Two cards selected. Confirm private peek.", "تم تحديد ورقتين. أكد الاطلاع الخاص." },
+            { "Select exactly two card positions.", "حدد موضعين للأوراق." },
+            { "Select exactly two distinct card positions.", "حدد موضعين مختلفين للأوراق." },
+            { "Select a hand position to replace.", "حدد الورقة التي تريد استبدالها." },
+            { "Ability deadline expired. Waiting for server.", "انتهت مهلة القدرة. بانتظار الخادم." },
+            { "Room closed. Leave the table to create or join another room.", "أُغلقت الغرفة. غادر الطاولة لإنشاء غرفة أخرى أو الانضمام إليها." },
+            { "The match is unavailable. Leave the table and join a new room once connected.", "المباراة غير متاحة. غادر الطاولة وانضم إلى غرفة جديدة بعد الاتصال." },
+            { "Reveal and view your drawn card before resolving it.", "اكشف الورقة المسحوبة وشاهدها قبل حسمها." },
+            { "Reveal and view your ability card before resolving it.", "اكشف ورقة القدرة وشاهدها قبل حسمها." },
+            { "Network manager is unavailable.", "الاتصال بالشبكة غير متاح." },
+            { "Alzheimer called", "تم إعلان ألزهايمر" },
+            { "None", "لا أحد" }, { "none", "لا أحد" },
+            { "draw pile exhausted", "نفدت رزمة السحب" }, { "final turns completed", "اكتملت الأدوار الأخيرة" },
+            { "Ability: closing", "القدرة: جار الإغلاق" }, { "Timer: --", "المؤقت: --" },
+        };
+        private static readonly string[,] Templates =
+        {
+            { @"Round (\d+)   /   Final turn · (.+)", "الجولة $1   /   الدور الأخير · $2" },
+            { @"Round (\d+)   /   (.+)'s turn", "الجولة $1   /   دور $2" },
+            { @"Room (\d+)  \|  (\d+/\d+)  \|  (\d+) deck\(s\)", "الغرفة $1  |  $2  |  الرزم $3" },
+            { @"Waiting for (.+)\.", "بانتظار $1." },
+            { @"Card (\d+) selected", "تم تحديد الورقة $1" },
+            { @"Ability: (\d+)s", "القدرة: $1 ث" },
+            { @"Reaction: (\d+)s \| (.+)", "الرمي: $1 ث | $2" },
+            { @"Reaction: closing \| (.+)", "الرمي: جار الإغلاق | $1" },
+            { @"Match rank (.+) or (.+)", "طابق الرتبة $1 أو $2" },
+            { @"Match rank (.+)", "طابق الرتبة $1" },
+            { @"Caller: (.+)", "المنادي: $1" },
+            { @"Final-turn order: (.+)", "ترتيب الأدوار الأخيرة: $1" },
+            { @"Final-turn queue: (.+)", "ترتيب الأدوار الأخيرة: $1" },
+            { @"Final turns: (.+)", "الأدوار الأخيرة: $1" },
+            { @"Match winners: (.+)", "الفائزون بالمباراة: $1" },
+            { @"ROUND (\d+) COMPLETE - (.+)", "اكتملت الجولة $1 - $2" },
+            { @"Drawn card: (.+)", "الورقة المسحوبة: $1" },
+            { @"Server rejected action: (.+)", "رفض الخادم الإجراء: $1" },
+            { @"Your card (\d+) \? (.+) card (\d+)", "ورقتك $1 ↔ ورقة $3 لدى $2" },
+            { @"(.+) \? empty hand", "$1 — يد فارغة" },
+            { @"(.+) \? not provided", "$1 — غير متاحة" },
+            { @"(.+) called Alzheimer\. Final turns are now in progress\.", "$1 أعلن ألزهايمر. بدأت الأدوار الأخيرة." },
+            { @"(\d+) cards · (\d+) pts(.*)", "$1 أوراق · $2 نقاط$3" },
+        };
+        private static string TranslateLine(string value)
+        {
+            if (Translations.TryGetValue(value, out var translated) || AdditionalTranslations.TryGetValue(value, out translated)) return translated;
+            foreach (var label in new[] { "Sound", "Vibration", "Reduced motion" })
+            {
+                if (value == label + " · ON") return TranslateLine(label) + " · مفعّل";
+                if (value == label + " · OFF") return TranslateLine(label) + " · متوقف";
+            }
+            var separator = value.IndexOf(" | Caller: ", StringComparison.Ordinal);
+            if (separator >= 0) return TranslateLine(value.Substring(0, separator)) + " | المنادي: " + value.Substring(separator + 11);
+            if (value.StartsWith("Reaction: ", StringComparison.Ordinal))
+            {
+                separator = value.IndexOf(" | ", StringComparison.Ordinal);
+                if (separator >= 0) value = value.Substring(0, separator + 3) + TranslateLine(value.Substring(separator + 3));
+            }
+            for (var i = 0; i < Templates.GetLength(0); i++)
+            {
+                var match = System.Text.RegularExpressions.Regex.Match(value, @"\A" + Templates[i, 0] + @"\z");
+                if (match.Success)
+                {
+                    var result = match.Result(Templates[i, 1]);
+                    if (value.StartsWith("ROUND ", StringComparison.Ordinal))
+                        result = result.Replace("draw pile exhausted", TranslateLine("draw pile exhausted")).Replace("final turns completed", TranslateLine("final turns completed"));
+                    return result;
+                }
+            }
+            return value;
         }
         // Shape Arabic letters contextually; preserve Latin/digit runs in visual order.
         public static string Shape(string value)
