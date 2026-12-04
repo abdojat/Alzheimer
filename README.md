@@ -480,3 +480,10 @@ and Play Mode succeeded. Physical-phone appearance and touch checks are pending.
 Android build: `./client/Alzheimer.Client/build-android.ps1 -UnityExe 'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe'` succeeded with the fresh APK check; output `builds/android/Alzheimer.apk`. No phone installation performed.
 
 Web King-swap feedback now dismisses automatically after five seconds (2026-12-04).
+
+Android now has a saved English/Arabic selector on the main menu and in table
+settings. Arabic label support is in progress; dynamic messages and physical
+phone layout validation remain pending. See docs/DEVELOPMENT_ROADMAP.md.
+Android language validation (2026-12-04): Unity Play Mode passed 51 tests, zero
+failures, two skips. A fresh APK built, installed and launched on the connected
+phone. Arabic visual/touch acceptance remains pending.

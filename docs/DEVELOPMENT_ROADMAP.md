@@ -867,3 +867,23 @@ No Unity/Android build or physical-device validation was performed for this web-
 Completed-match restart: the host can start a fresh match in the same room, retaining players and deck settings while resetting scores, hands and private knowledge. Active matches cannot be restarted. Fresh validation: dotnet run --project tests/Alzheimer.SmokeTests passed 1,869 assertions; dotnet run --project tests/Alzheimer.Server.IntegrationTests passed 259 assertions, including host-only and concurrent restart checks; npm run test in web passed 43 tests.
 
 Web King-swap notification timeout (2026-12-04): target popup and public notice clear after five seconds. Validation: web npm test -- --reporter=dot (44 passed), npm run typecheck passed; dotnet run --project tests/Alzheimer.SmokeTests (1,869 passed).
+
+Android language support in progress (2026-12-04): menu and table settings now
+include a saved English/Arabic selector, defaulting to the device language.
+Shared runtime typography translates catalog labels and shapes Arabic letters.
+Core smoke validation: `dotnet run --project tests/Alzheimer.SmokeTests` passed
+1,869 assertions. Dynamic status/error/result translation coverage and full
+Arabic bidirectional layout/device acceptance remain open. New localization
+Unity tests have been added but have not yet been executed.
+
+Android language validation and installation (2026-12-04): Unity 6000.6.10f1
+batch Play Mode (`-runTests -testPlatform PlayMode`) passed 51 tests with zero
+failures and two opt-in skips, including ClientLanguageTests. Evidence:
+`builds/validation/language.xml` and `language.log`.
+Fresh APK build command:
+`./client/Alzheimer.Client/build-android.ps1 -UnityExe 'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe'`.
+Build succeeded; bundled ADB `install -r builds/android/Alzheimer.apk` returned
+Success on the connected phone, then `shell am start -n
+com.yourstudio.alzheimer/com.unity3d.player.UnityPlayerActivity` succeeded.
+Installation/launch does not establish visual Arabic or touch acceptance.
+Dynamic-message coverage and complete bidirectional layout remain pending.

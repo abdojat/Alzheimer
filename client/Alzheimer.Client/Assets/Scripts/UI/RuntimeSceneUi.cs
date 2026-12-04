@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace Alzheimer.Client.UI
 {
@@ -91,14 +91,20 @@ namespace Alzheimer.Client.UI
     {
         public bool Display;
         private string _last;
+        private string _source;
+        private bool _arabic;
         private UnityEngine.UI.Text _text;
         public void Refresh()
         {
             if (_text == null) _text = GetComponent<UnityEngine.UI.Text>();
-            _last = _text.text;
-            _text.font = GameTheme.FontFor(_last, Display);
+            if (_text.text != _last) _source = _text.text;
+            _arabic = ClientLanguage.Arabic;
+            var translated = ClientLanguage.Translate(_source);
+            _text.font = GameTheme.FontFor(translated, Display);
+            _last = ClientLanguage.Shape(translated);
+            _text.text = _last;
         }
-        private void LateUpdate() { if (_text == null || _last != _text.text) Refresh(); }
+        private void LateUpdate() { if (_text == null || _last != _text.text || _arabic != ClientLanguage.Arabic) Refresh(); }
     }
 
     public sealed class RuntimeSceneUi : MonoBehaviour

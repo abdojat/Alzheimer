@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 namespace Alzheimer.Client.UI
@@ -37,6 +37,7 @@ namespace Alzheimer.Client.UI
             slider.handleRect = (RectTransform)handle.transform; slider.targetGraphic = handle.GetComponent<Image>();
             slider.value = TablePresentationSettings.Volume;
             slider.onValueChanged.AddListener(value => TablePresentationSettings.Volume = value);
+            Button("English / \u0627\u0644\u0639\u0631\u0628\u064a\u0629", ClientLanguage.Toggle);
             Button("CLOSE", () => _panel.SetActive(false));
             _panel.SetActive(false);
         }

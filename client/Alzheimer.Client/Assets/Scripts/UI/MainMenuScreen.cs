@@ -1,4 +1,4 @@
-using Alzheimer.Client.Networking;
+﻿using Alzheimer.Client.Networking;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -25,6 +25,7 @@ namespace Alzheimer.Client.UI
         {
             var panel = CreatePanel(root.transform, "Background", GameTheme.Background);
             PartyBackdrop.Menu(panel.transform);
+            CreateButton(panel.transform, "Language", "English / \u0627\u0644\u0639\u0631\u0628\u064a\u0629", 24, new Vector2(.25f,.60f), ClientLanguage.Toggle);
             var title = CreateText(panel.transform, "Title", "ALZHEIMER", 76);
             title.fontStyle = FontStyle.Normal;
             title.rectTransform.localRotation = Quaternion.Euler(0, 0, -3);
