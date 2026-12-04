@@ -20,7 +20,7 @@
     "maxPlayers": "Seats at the table",
     "roomCode": "Room code",
     "shareCode": "Share this code with friends on browser or Android.",
-    "joinHint": "Ask the host for their six-character room code.",
+    "joinHint": "Ask the host for their six-digit room code.",
     "you": "You",
     "yourCards": "Your cards",
     "host": "Host",

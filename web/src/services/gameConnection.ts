@@ -116,7 +116,7 @@ export class GameConnection {
                 .setRoom(
                     await this.invoke(
                         "JoinRoom",
-                        code.trim().toUpperCase(),
+                        code.trim(),
                         name.trim(),
                     ),
                 );

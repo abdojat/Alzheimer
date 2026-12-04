@@ -13,6 +13,8 @@ test("two browser sessions share a real authoritative lobby", async ({
         .getByRole("button", { name: "Create room", exact: true })
         .click();
     const code = await host.getByTestId("room-code").innerText();
+    expect(code).toMatch(/^[0-9]{6}$/);
+    await expect(guest.getByLabel("Room code")).toHaveAttribute("inputmode", "numeric");
     await guest.getByLabel("Your name").fill("Browser Guest");
     await guest.getByLabel("Room code").fill(code);
     await guest.getByRole("button", { name: "Join room", exact: true }).click();

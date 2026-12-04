@@ -28,7 +28,7 @@ npm run dev
 ```
 
 Open `http://localhost:3000/en` in two independent browser contexts. `/ar` is
-Arabic. Create a room, share the six-character code, join and let the host start.
+Arabic. Create a room, share the six-digit numeric code, join and let the host start.
 Guest names need 1–24 characters. No account is required.
 
 The local `.env` file lives in the repository root and is ignored by Git.

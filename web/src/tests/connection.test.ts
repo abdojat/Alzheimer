@@ -59,8 +59,8 @@ it("invokes typed room methods with the actual positional argument contract", as
     await client.leave();
     expect(hub.invoke).toHaveBeenCalledWith("LeaveRoom");
     expect(useGameStore.getState().room).toBeNull();
-    await client.join(" abc123 ", "Guest");
-    expect(hub.invoke).toHaveBeenCalledWith("JoinRoom", "ABC123", "Guest");
+    await client.join(" 012345 ", "Guest");
+    expect(hub.invoke).toHaveBeenCalledWith("JoinRoom", "012345", "Guest");
 });
 it("host-only start does not invoke hub for a guest", async () => {
     const client = new GameConnection();

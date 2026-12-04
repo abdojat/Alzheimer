@@ -75,6 +75,15 @@ namespace Alzheimer.Client.Tests
                 menu.Initialize(root);
                 Assert.That(root.transform.Find("Background/ServerURL"), Is.Null);
                 Assert.That(root.transform.Find("Background/SERVER ADDRESS"), Is.Null);
+                var roomCode = GetPrivateField<InputField>(menu, "_roomCode");
+                Assert.That(roomCode.keyboardType, Is.EqualTo(TouchScreenKeyboardType.NumberPad));
+                Assert.That(roomCode.characterLimit, Is.EqualTo(6));
+                Assert.That(roomCode.onValidateInput("", 0, 'A'), Is.EqualTo('\0'));
+                Assert.That(roomCode.onValidateInput("", 0, '-'), Is.EqualTo('\0'));
+                Assert.That(roomCode.onValidateInput("", 0, '\u0663'), Is.EqualTo('3'));
+                Assert.That(roomCode.onValidateInput("", 0, '\u06f4'), Is.EqualTo('4'));
+                roomCode.text = "001234";
+                Assert.That(roomCode.text, Is.EqualTo("001234"), "Room codes must retain leading zeroes.");
                 var create = GetPrivateField<Button>(menu, "_createButton");
                 Assert.That(create.targetGraphic, Is.Not.Null);
                 Assert.That(create.GetComponent<Image>().type, Is.EqualTo(Image.Type.Sliced));

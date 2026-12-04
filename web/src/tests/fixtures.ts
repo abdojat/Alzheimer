@@ -61,7 +61,7 @@ export const privateView = (): PrivateView => ({
     canEndTurn: false,
 });
 export const room = {
-    code: "ABC123",
+    code: "012345",
     deckCount: 1,
     maxPlayers: 4,
     localPlayerId: "host",

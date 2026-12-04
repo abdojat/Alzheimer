@@ -41,6 +41,23 @@ finally { Directory.Delete(envDirectory, recursive: true); }
 var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 var seed = FindSeedWithJackAndKingInDrawPile();
 var clock = new ManualGameClock(DateTimeOffset.UtcNow);
+var numericRooms = new LobbyStore(clock);
+var numericCodes = Enumerable.Range(0, 256)
+    .Select(i => numericRooms.Create("numeric-host-" + i, 1, 2, "Host").Code).ToArray();
+Check(numericCodes.All(code => code.Length == 6 && code.All(c => c >= '0' && c <= '9')),
+    "every generated room code is exactly six ASCII digits");
+Check(numericCodes.Distinct().Count() == numericCodes.Length, "active numeric room codes stay unique");
+foreach (var invalid in new[] { "", "12345", "1234567", "ABC123", "-12345", "\u0661\u0662\u0663\u0664\u0665\u0666", null })
+{
+    var rejected = false;
+    try { await numericRooms.JoinAsync("numeric-guest", invalid!, "Guest"); }
+    catch (KeyNotFoundException) { rejected = true; }
+    Check(rejected, "malformed room code rejected before membership changes: " + (invalid ?? "null"));
+}
+var numericJoin = await numericRooms.JoinAsync("numeric-guest", " " + numericCodes[0] + " ", "Guest");
+Check(numericJoin.Code == numericCodes[0] && numericJoin.Players.Count == 2,
+    "numeric room code joins as a string and retains surrounding-whitespace support");
+
 var builder = WebApplication.CreateBuilder();
 builder.Logging.ClearProviders();
 builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
@@ -107,6 +124,7 @@ try
         secondRoomGuest.Connection.StartAsync());
 
     var room = await host.Connection.InvokeAsync<LobbySnapshot>("CreateRoom", 1, 3, "Same Player");
+    Check(room.Code.Length == 6 && room.Code.All(c => c >= '0' && c <= '9'), "SignalR create response contains a six-digit room code");
     Check(room.DeckCount == 1 && room.MaxPlayers == 3 && room.Players.Count == 1, "host room settings are retained");
     Check(!string.IsNullOrEmpty(room.LocalPlayerId), "create room response identifies the caller's stable player id");
     var insufficientPlayers = await host.Connection.InvokeAsync<StartMatchResponseV1>("StartMatchV1");

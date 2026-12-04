@@ -1,5 +1,6 @@
 ﻿using Alzheimer.Core;
 using System.Security.Cryptography;
+using System.Globalization;
 
 namespace Alzheimer.Server;
 
@@ -63,8 +64,11 @@ public sealed class LobbyStore
         {
             if (_roomsByConnection.ContainsKey(connectionId))
                 throw new InvalidOperationException("Leave your current room first.");
+            // Codes stay strings so a leading zero is never lost. Check collisions under the room lock.
+            if (_rooms.Count >= 1_000_000)
+                throw new InvalidOperationException("No room codes available. Try again later.");
             string code;
-            do { code = Convert.ToHexString(RandomNumberGenerator.GetBytes(3)); }
+            do { code = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture); }
             while (_rooms.ContainsKey(code));
             var playerId = Guid.NewGuid().ToString("N");
             var room = new Lobby { Code = code, Settings = settings, HostPlayerId = playerId };
@@ -78,12 +82,15 @@ public sealed class LobbyStore
     public async Task<LobbySnapshot> JoinAsync(string connectionId, string code, string playerName)
     {
         var name = NormalizeName(playerName);
+        var normalizedCode = (code ?? "").Trim();
+        if (normalizedCode.Length != 6 || normalizedCode.Any(c => c < '0' || c > '9'))
+            throw new KeyNotFoundException("Room not found.");
         Lobby room;
         lock (_sync)
         {
             if (_roomsByConnection.ContainsKey(connectionId))
                 throw new InvalidOperationException("Leave your current room first.");
-            if (!_rooms.TryGetValue(code.Trim(), out var foundRoom))
+            if (!_rooms.TryGetValue(normalizedCode, out var foundRoom))
                 throw new KeyNotFoundException("Room not found.");
             room = foundRoom;
         }

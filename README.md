@@ -1,3 +1,8 @@
+Release v1.4.0: the party-card redesign now includes six-digit numeric room
+codes on web and Android. Codes keep leading zeroes, use numeric keyboards,
+and accept Arabic/Persian keyboard digits. Android version code is 4.
+See [release validation](docs/DEVELOPMENT_ROADMAP.md).
+
 Party-paper redesign (2026-12-04): web and Android now share the orange,
 deep-green, lime and vanilla identity, locally bundled Lilita One/Nunito/Arabic
 fonts, tactile pill buttons, paper panels and new card artwork. Unity runtime

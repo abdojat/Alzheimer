@@ -8,6 +8,7 @@ import { useGameStore } from "@/store/gameStore";
 import { usePreferencesStore } from "@/store/preferencesStore";
 import { useGameActions } from "@/hooks/useGameActions";
 import { serverOrigin } from "@/lib/environment";
+import { roomCodeInput } from "@/lib/roomCode";
 import { Button } from "@/components/ui/button";
 export default function Lobby() {
     const t = useTranslations();
@@ -171,13 +172,16 @@ export default function Lobby() {
                                 <input
                                     disabled={!hydrated || pending}
                                     dir="ltr"
-                                    autoCapitalize="characters"
+                                    type="text"
+                                    inputMode="numeric"
+                                    pattern="[0-9]{6}"
+                                    autoComplete="off"
                                     maxLength={6}
                                     value={code}
                                     onChange={(e) =>
-                                        setCode(e.target.value.toUpperCase())
+                                        setCode(roomCodeInput(e.target.value))
                                     }
-                                    placeholder="A1B2C3"
+                                    placeholder="123456"
                                 />
                             </label>
                             <p>{t("joinHint")}</p>

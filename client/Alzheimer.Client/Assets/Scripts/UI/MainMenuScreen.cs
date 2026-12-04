@@ -72,7 +72,10 @@ namespace Alzheimer.Client.UI
             _leaveButton.GetComponent<RectTransform>().sizeDelta = new Vector2(700f, 64f);
             _leaveButton.gameObject.SetActive(false);
             AddCaption(panel.transform, "ROOM CODE · TO JOIN", 0.75f, 0.48f);
-            _roomCode = CreateInput(panel.transform, "RoomCode", "Enter room code", 0.75f, 0.41f);
+            _roomCode = CreateInput(panel.transform, "RoomCode", "6-digit room code", 0.75f, 0.41f);
+            _roomCode.characterLimit = 6;
+            _roomCode.keyboardType = TouchScreenKeyboardType.NumberPad;
+            _roomCode.onValidateInput = (text, index, character) => RoomCodeDigit(character);
             _lobbyText = CreateText(panel.transform, "Lobby", "", 22);
             SetAnchored(_lobbyText.rectTransform, new Vector2(0.75f, 0.065f), new Vector2(0.75f, 0.065f), new Vector2(850f, 90f));
             if (_network?.Lobby != null) HandleLobby(_network.Lobby);
@@ -128,11 +131,19 @@ namespace Alzheimer.Client.UI
             _network?.CreateRoom(_name.text.Trim(), decks, capacity);
         }
 
+        // Number-pad keyboards can emit localized digits; send only ASCII digits to the server.
+        private static char RoomCodeDigit(char character)
+        {
+            if (character >= '\u0660' && character <= '\u0669') character = (char)('0' + character - '\u0660');
+            if (character >= '\u06f0' && character <= '\u06f9') character = (char)('0' + character - '\u06f0');
+            return character >= '0' && character <= '9' ? character : '\0';
+        }
+
         private void JoinRoom()
         {
             if (!ValidateName()) return;
-            if (string.IsNullOrWhiteSpace(_roomCode.text))
-            { HandleStatus("Enter a room code."); InformationPopup.Show(transform, "Check your details", "Enter a room code."); return; }
+            if (_roomCode.text.Length != 6 || !System.Array.TrueForAll(_roomCode.text.ToCharArray(), c => c >= '0' && c <= '9'))
+            { HandleStatus("Enter a 6-digit room code."); InformationPopup.Show(transform, "Check your details", "Enter a 6-digit room code."); return; }
             if (_lobbyPending || _network?.Lobby != null) return;
             _lobbyPending = true; RefreshLobbyButtons();
             _network?.JoinRoom(_roomCode.text.Trim(), _name.text.Trim());
