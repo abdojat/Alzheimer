@@ -23,6 +23,26 @@ namespace Alzheimer.Client.Tests
 {
     public sealed class SceneBootstrapPlayModeTests
     {
+        [UnityTest]
+        public IEnumerator DynamicLabelsRetainArabicGlyphsAndLatinTypography()
+        {
+            var root = new GameObject("TypographyTest", typeof(RectTransform));
+            try
+            {
+                var label = RoundTableLayout.Label(root.transform, "Name", 22);
+                label.text = "\u0645\u0631\u062d\u0628\u0627";
+                yield return null;
+                yield return null;
+                Assert.That(label.font, Is.EqualTo(GameTheme.ArabicFont));
+                Assert.That(label.font.HasCharacter('\u0645'), Is.True);
+                label.text = "Player";
+                yield return null;
+                yield return null;
+                Assert.That(label.font, Is.EqualTo(GameTheme.BodyFont));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
         [Test]
         public void InformationPopupConsumesInsideTapAndDismissesOutside()
         {
@@ -57,6 +77,12 @@ namespace Alzheimer.Client.Tests
                 Assert.That(root.transform.Find("Background/SERVER ADDRESS"), Is.Null);
                 var create = GetPrivateField<Button>(menu, "_createButton");
                 Assert.That(create.targetGraphic, Is.Not.Null);
+                Assert.That(create.GetComponent<Image>().type, Is.EqualTo(Image.Type.Sliced));
+                Assert.That(create.GetComponent<Image>().sprite.border.x, Is.GreaterThan(0));
+                Assert.That(create.GetComponentInChildren<Text>().font, Is.EqualTo(GameTheme.DisplayFont));
+                Assert.That(GameTheme.BodyFont, Is.Not.Null);
+                Assert.That(GameTheme.ArabicFont, Is.Not.Null);
+                Assert.That(root.transform.Find("Background/RoomPaper").GetComponent<Image>().raycastTarget, Is.False);
                 Assert.That(create.colors.normalColor, Is.EqualTo(GameTheme.Accent));
                 Assert.That(create.colors.disabledColor, Is.EqualTo(GameTheme.Disabled));
                 Assert.That(create.GetComponent<Outline>(), Is.Not.Null);
@@ -1101,6 +1127,8 @@ namespace Alzheimer.Client.Tests
                 cards[0].SetSelected(true);
                 Assert.That(cards[0].transform.Find("CardFrame").GetComponent<Outline>().useGraphicAlpha, Is.False,
                     "Selection must remain visible over the translucent card frame.");
+                Assert.That(cards[0].transform.Find("CardFrame").GetComponent<Image>().fillCenter, Is.False,
+                    "The outline must not paint an opaque rectangle over a revealed card.");
                 Assert.That(topCorner.text, Is.Empty, "Selection must not reveal a face.");
                 Assert.That(cards[0].transform.Find("SuitPips").GetComponent<Text>().text, Is.Empty);
                 Assert.That(cards[0].transform.Find("CardBackPattern").gameObject.activeSelf, Is.True);

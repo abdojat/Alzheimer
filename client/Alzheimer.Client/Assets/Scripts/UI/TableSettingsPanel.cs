@@ -13,7 +13,7 @@ namespace Alzheimer.Client.UI
             var rect = (RectTransform)_panel.transform;
             rect.anchorMin = new Vector2(.48f, .29f); rect.anchorMax = new Vector2(.97f, .80f);
             rect.offsetMin = rect.offsetMax = Vector2.zero;
-            _panel.GetComponent<Image>().color = GameTheme.Alpha(GameTheme.Background, 0.99f);
+            GameTheme.PaperPanel(_panel.GetComponent<Image>(), GameTheme.DeepSurface);
             var layout = _panel.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(25,25,20,20); layout.spacing = 12;
             layout.childControlWidth = true; layout.childControlHeight = true; layout.childForceExpandHeight = false;
@@ -26,11 +26,13 @@ namespace Alzheimer.Client.UI
             volume.text = "Sound volume"; volume.gameObject.AddComponent<LayoutElement>().preferredHeight = 30;
             var sliderObject = new GameObject("SoundVolume", typeof(RectTransform), typeof(Image), typeof(Slider));
             sliderObject.transform.SetParent(_panel.transform, false);
-            sliderObject.GetComponent<Image>().color = GameTheme.Pressed;
+            sliderObject.GetComponent<Image>().color = GameTheme.Surface;
+            GameTheme.Rounded(sliderObject.GetComponent<Image>(), true);
             sliderObject.AddComponent<LayoutElement>().preferredHeight = 42;
             var slider = sliderObject.GetComponent<Slider>();
             var handle = new GameObject("Handle", typeof(RectTransform), typeof(Image)); handle.transform.SetParent(sliderObject.transform, false);
             handle.GetComponent<Image>().color = GameTheme.Reward;
+            GameTheme.Rounded(handle.GetComponent<Image>(), true);
             ((RectTransform)handle.transform).sizeDelta = new Vector2(30, 42);
             slider.handleRect = (RectTransform)handle.transform; slider.targetGraphic = handle.GetComponent<Image>();
             slider.value = TablePresentationSettings.Volume;

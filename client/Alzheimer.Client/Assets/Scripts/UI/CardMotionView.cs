@@ -25,7 +25,7 @@ namespace Alzheimer.Client.UI
             _start = Time.unscaledTime + delay;
             IsRunning = true;
             if (publicFace == null) _artwork.Hide(); else _artwork.Reveal(publicFace);
-            GetComponent<Image>().color = publicFace == null ? GameTheme.Background : GameTheme.Card;
+            GetComponent<Image>().color = publicFace == null ? GameTheme.Accent : GameTheme.Card;
             Rect.anchoredPosition = from;
             gameObject.SetActive(false);
         }

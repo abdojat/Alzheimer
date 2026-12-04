@@ -1,3 +1,10 @@
+Party-paper redesign (2026-12-04): web and Android now share the orange,
+deep-green, lime and vanilla identity, locally bundled Lilita One/Nunito/Arabic
+fonts, tactile pill buttons, paper panels and new card artwork. Unity runtime
+screens use reusable nine-sliced rounded sprites; scene and asset GUID references
+are preserved. See [the design system](docs/PARTY_PAPER_DESIGN.md) and
+[latest validation](docs/DEVELOPMENT_ROADMAP.md).
+
 Release v1.3.0 (2026-12-04): blue-retro styling across web and Android,
 matching launcher artwork and reusable theme tokens. Android version code 3.
 The versioned ARM64 development APK was installed and launched on the connected

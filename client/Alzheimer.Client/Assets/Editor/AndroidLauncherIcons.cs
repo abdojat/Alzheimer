@@ -25,7 +25,7 @@ namespace Alzheimer.Client.Editor
             // Fill Android's central 72/108 viewport. The card hands and center
             // cards remain central; launcher masks trim only peripheral corners.
             WriteCanvas(source, Foreground, 2f / 3f, Color.clear);
-            // Use the shared navy behind every launcher mask.
+            // Use the shared deep green behind every launcher mask.
             WriteCanvas(source, Background, 0, GameTheme.Background);
             Import(Original, false);
             Assign(AndroidPlatformIconKind.Adaptive, Import(Background, false), Import(Foreground, false));

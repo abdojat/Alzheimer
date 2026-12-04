@@ -33,7 +33,7 @@ namespace Alzheimer.Client.UI
             _image = GetComponent<Image>();
             if (_button == null)
                 throw new InvalidOperationException("CardView requires a Button component.");
-            // Card faces keep their suit ink and cream/navy surface in every input state.
+            // Card faces keep their suit ink and vanilla/green surface in every input state.
             _button.transition = Selectable.Transition.None;
             _artwork = new PlayingCardArtwork(transform);
             if (_label != null)
@@ -83,7 +83,7 @@ namespace Alzheimer.Client.UI
         {
             IsSelected = selected;
             if (_image != null)
-                _image.color = IsRevealed ? GameTheme.Card : GameTheme.Background;
+                _image.color = IsRevealed ? GameTheme.Card : GameTheme.Accent;
             _artwork?.SetSelected(selected);
         }
 
@@ -142,7 +142,13 @@ namespace Alzheimer.Client.UI
             rect.offsetMin = new Vector2(8f, 8f);
             rect.offsetMax = new Vector2(-8f, -8f);
             var image = frame.GetComponent<Image>();
-            image.color = GameTheme.Alpha(GameTheme.Card, 0.025f);
+            // Only the border emits geometry: an opaque Outline over a filled rectangle
+            // would paint over the card face when useGraphicAlpha is disabled.
+            image.sprite = GameTheme.Paper;
+            image.type = Image.Type.Sliced;
+            image.fillCenter = false;
+            image.pixelsPerUnitMultiplier = 6f;
+            image.color = GameTheme.Alpha(GameTheme.Card, 0.05f);
             image.raycastTarget = false;
             _border = frame.GetComponent<Outline>();
             _border.useGraphicAlpha = false;
@@ -152,8 +158,10 @@ namespace Alzheimer.Client.UI
             _bottom.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 180f);
             _center = AddLabel(parent, "SuitPips", new Vector2(0.26f, 0.18f), new Vector2(0.74f, 0.82f), 31);
             _back = AddLabel(parent, "CardBackPattern", new Vector2(0.10f, 0.06f), new Vector2(0.90f, 0.94f), 25);
-            _back.color = GameTheme.Surface;
-            _back.text = "◇ ◇ ◇\n◇ ◇ ◇\n◇ ◇ ◇\n◇ ◇ ◇\n◇ ◇ ◇";
+            _back.color = GameTheme.Ink;
+            _back.text = "\u25c6";
+            _back.fontSize = 64;
+            _back.resizeTextMaxSize = 64;
             SetSelected(false);
             Hide();
         }
@@ -161,8 +169,8 @@ namespace Alzheimer.Client.UI
         public void SetSelected(bool selected)
         {
             _border.effectColor = selected
-                ? GameTheme.Reward : GameTheme.Accent;
-            _border.effectDistance = selected ? new Vector2(5f, -5f) : new Vector2(2f, -2f);
+                ? GameTheme.Reward : GameTheme.Ink;
+            _border.effectDistance = selected ? new Vector2(3f, -3f) : new Vector2(1f, -1f);
         }
 
         public void Hide()
@@ -210,7 +218,7 @@ namespace Alzheimer.Client.UI
             rect.anchorMax = max;
             rect.offsetMin = rect.offsetMax = Vector2.zero;
             var text = go.GetComponent<Text>();
-            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.font = GameTheme.SymbolFont;
             text.fontSize = size;
             text.resizeTextForBestFit = true;
             text.resizeTextMinSize = 12;

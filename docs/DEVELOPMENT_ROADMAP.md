@@ -1,5 +1,58 @@
 # Alzheimer — implementation roadmap and verified status
 
+## Party-paper visual redesign - 2026-12-04
+
+Completed the web/Android presentation milestone: shared orange/green/lime/vanilla
+palette, local Lilita One and Nunito fonts, browser Baloo Bhaijaan 2 with RTL,
+new vector party-card branding and regenerated Android launcher assets. Browser
+landing, lobby, settings, table, dialogs and results use the new paper aesthetic.
+Unity menus, runtime dialogs, player seats, cards, action sidebar, settings and
+score rows use rounded reusable sprites, ink outlines and solid offset shadows.
+Primary button states retain readable dark ink; disabled controls use muted colors.
+Existing card motion and reduced-motion behavior remain. Unity dynamic labels and
+inputs select the bundled Arabic font when their content changes script; this is
+font coverage, not a new Unity localization or Arabic shaping implementation.
+
+The card-frame visual review exposed opaque outline geometry covering card faces;
+the frame now emits border geometry only. Existing privacy/gesture assertions
+remain, with additional checks for rounded buttons, fonts, decorative raycast
+behavior, Arabic dynamic labels and unobscured card frames. Browser theme checks
+now validate the new colors and add mobile Arabic/reduced-motion settings coverage.
+No rules, scoring, networking, authentication, Unity version or serialized scenes
+were changed. All existing icon `.meta` GUIDs remain. See
+[design details and reproduction](PARTY_PAPER_DESIGN.md).
+
+Executed validation from the repository root unless noted:
+
+- `dotnet run --project tests/Alzheimer.SmokeTests`: all 1,869 assertions passed.
+- In `web/`, `npm run typecheck`, `npm test` (38 tests), and `npm run build` passed.
+- In `web/`, final `npm run test:e2e`: all nine scenarios passed, including
+  authoritative abilities/reaction dragging, ordinary turns/results, 2-10 seats,
+  mobile/landscape hands, light/dark surfaces and Arabic/reduced-motion settings.
+  A prior concurrent rerun hit a 5-second lobby navigation timeout while the
+  Android build exhausted available memory; that run was stopped. The complete
+  suite passed when run after the Android build, without changing its assertions.
+- Unity 6000.6.10f1 `-batchmode -nographics -projectPath client/Alzheimer.Client
+  -runTests -testPlatform PlayMode -testResults <absolute builds/party-playmode.xml>
+  -logFile <absolute builds/party-unity.log>`: 50 passed, zero failed, two opt-in skips.
+- Unity graphics-enabled `-batchmode -quit -projectPath client/Alzheimer.Client
+  -executeMethod Alzheimer.Client.Editor.PartyDesignPreview.Export
+  -logFile <absolute builds/party-preview.log>` passed and validated launcher slots.
+  Exported 1920x1080 menu/table PNGs were inspected; these use temporary preview
+  scenes and the disconnected state, not an actual Android or live multiplayer run.
+- Unity 6000.6.10f1 `-batchmode -nographics -quit -projectPath
+  client/Alzheimer.Client -executeMethod Alzheimer.Client.Editor.BuildAndroid.Build
+  -output <absolute builds/Alzheimer-party-paper.apk>
+  -logFile <absolute builds/party-android.log>`: Android ARM64 IL2CPP development
+  build succeeded, including adaptive and six-density legacy launcher validation.
+  APK size: 63,162,934 bytes. It was not installed on a physical phone.
+
+The two opt-in Unity checks require `ALZHEIMER_TEST_SERVER_URL` or an owner-operated
+Android round and its progress file. Physical phone touch/input, a mixed-device
+round and on-device font/rendering acceptance were not run for this redesign.
+Earlier device evidence below applies to earlier builds.
+
+
 
 ## Release v1.3.0 and phone installation - 2026-12-04
 

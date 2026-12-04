@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace Alzheimer.Client.UI
 {
@@ -42,7 +43,8 @@ namespace Alzheimer.Client.UI
             var label = GetComponentInChildren<Text>();
             if (label != null)
                 label.color = !button.IsInteractable() ? GameTheme.DisabledText
-                    : Secondary ? GameTheme.Card : GameTheme.Background;
+                    : Secondary ? GameTheme.Card : GameTheme.Ink;
+            if (label != null) label.font = GameTheme.FontFor(label.text, true);
         }
     }
 
@@ -52,6 +54,8 @@ namespace Alzheimer.Client.UI
         {
             var image = button.GetComponent<Image>();
             image.color = Color.white;
+            GameTheme.Rounded(image, pill: true);
+            if (button.GetComponent<ButtonPressFeedback>() == null) button.gameObject.AddComponent<ButtonPressFeedback>();
             button.targetGraphic = image;
             button.transition = Selectable.Transition.ColorTint;
             var colors = button.colors;
@@ -65,12 +69,34 @@ namespace Alzheimer.Client.UI
             var labelState = button.GetComponent<ButtonLabelTheme>() ?? button.gameObject.AddComponent<ButtonLabelTheme>();
             labelState.Secondary = secondary;
             var outline = button.GetComponent<Outline>() ?? button.gameObject.AddComponent<Outline>();
-            outline.effectColor = GameTheme.Alpha(GameTheme.Reward, 0.7f);
+            outline.effectColor = GameTheme.Ink;
             outline.effectDistance = new Vector2(2f, -2f);
-            var shadow = button.GetComponent<Shadow>() ?? button.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = GameTheme.Alpha(GameTheme.Background, 0.6f);
-            shadow.effectDistance = new Vector2(0f, -5f);
+            Shadow shadow = null;
+            foreach (var effect in button.GetComponents<Shadow>()) if (effect.GetType() == typeof(Shadow)) shadow = effect;
+            if (shadow == null) shadow = button.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = GameTheme.Ink;
+            shadow.effectDistance = new Vector2(3f, -6f);
         }
+    }
+
+    // Move the label instead of the layout rect, so press feedback cannot disturb layout or hit targets.
+    internal sealed class ButtonPressFeedback : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+    {
+        private RectTransform _label;
+        private Vector2 _rest;
+        private bool _pressed;
+        public void OnPointerDown(PointerEventData data)
+        {
+            if (!GetComponent<Button>().IsInteractable() || TablePresentationSettings.ReducedMotion) return;
+            var text = GetComponentInChildren<Text>();
+            if (text == null) return;
+            _label = text.rectTransform; _rest = _label.anchoredPosition; _pressed = true;
+            _label.anchoredPosition = _rest + new Vector2(0, -4);
+        }
+        public void OnPointerUp(PointerEventData data) => ResetPress();
+        public void OnPointerExit(PointerEventData data) => ResetPress();
+        private void OnDisable() => ResetPress();
+        private void ResetPress() { if (_pressed && _label != null) _label.anchoredPosition = _rest; _pressed = false; }
     }
 
 }

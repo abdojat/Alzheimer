@@ -74,8 +74,8 @@ export function PlayingCard({
                     </span>
                 </>
             ) : (
-                <span className="card-pattern">
-                    A<span>✦</span>
+                <span className="card-pattern" aria-hidden="true">
+                    {"\u25c6"}<span>✦</span>
                 </span>
             )}
         </motion.button>

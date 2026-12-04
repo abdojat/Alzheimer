@@ -37,7 +37,7 @@ export default function Home() {
             </div>
             <div className="hero-art">
                 <div className="art-orbit" />
-                <img src="/images/alzheimer-blue.svg" alt={t("artAlt")} />
+                <img src="/images/alzheimer-party.svg" alt={t("artAlt")} />
                 <div className="art-label">{t("gatherFriends")}</div>
             </div>
             <section id="how" className="how">

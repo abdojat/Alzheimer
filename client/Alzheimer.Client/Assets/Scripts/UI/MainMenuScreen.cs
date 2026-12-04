@@ -24,9 +24,11 @@ namespace Alzheimer.Client.UI
         public void Initialize(GameObject root)
         {
             var panel = CreatePanel(root.transform, "Background", GameTheme.Background);
+            PartyBackdrop.Menu(panel.transform);
             var title = CreateText(panel.transform, "Title", "ALZHEIMER", 76);
-            title.fontStyle = FontStyle.Bold;
-            title.color = GameTheme.Reward;
+            title.fontStyle = FontStyle.Normal;
+            title.rectTransform.localRotation = Quaternion.Euler(0, 0, -3);
+            title.color = GameTheme.Accent;
             SetAnchored(title.rectTransform, new Vector2(0.25f, 0.84f), new Vector2(0.25f, 0.84f), new Vector2(850f, 110f));
             var subtitle = CreateText(panel.transform, "Subtitle", "Keep your cards close. Remember what matters.", 28);
             SetAnchored(subtitle.rectTransform, new Vector2(0.25f, 0.74f), new Vector2(0.25f, 0.74f), new Vector2(850f, 60f));
@@ -252,6 +254,7 @@ namespace Alzheimer.Client.UI
             rect.sizeDelta = new Vector2(name == "DeckCount" || name == "MaxPlayers" ? 330f : 700f, 86f);
             var image = go.AddComponent<Image>();
             image.color = GameTheme.Surface;
+            GameTheme.Rounded(image);
             var input = go.AddComponent<InputField>();
             input.targetGraphic = image;
 
@@ -264,7 +267,7 @@ namespace Alzheimer.Client.UI
             textRect.offsetMax = new Vector2(-18f, -8f);
             var text = textObject.AddComponent<Text>();
             text.text = "";
-            text.font = GetFont();
+            GameTheme.StyleText(text);
             text.fontSize = 34;
             text.color = GameTheme.Background;
             text.alignment = TextAnchor.MiddleLeft;
@@ -278,7 +281,7 @@ namespace Alzheimer.Client.UI
             placeholderRect.offsetMax = new Vector2(-18f, -8f);
             var placeholderText = placeholderObject.AddComponent<Text>();
             placeholderText.text = placeholder;
-            placeholderText.font = GetFont();
+            GameTheme.StyleText(placeholderText);
             placeholderText.fontSize = 30;
             placeholderText.color = GameTheme.Background;
 
@@ -310,7 +313,7 @@ namespace Alzheimer.Client.UI
             rect.sizeDelta = new Vector2(800f, 100f);
             var text = go.AddComponent<Text>();
             text.text = value;
-            text.font = GetFont();
+            GameTheme.StyleText(text, fontSize >= 38 || name == "Label");
             text.fontSize = fontSize;
             text.alignment = TextAnchor.MiddleCenter;
             text.color = GameTheme.Card;
@@ -326,11 +329,13 @@ namespace Alzheimer.Client.UI
             rect.sizeDelta = new Vector2(700f, 90f);
             var image = go.AddComponent<Image>();
             image.color = GameTheme.Surface;
+            GameTheme.Rounded(image);
             var button = go.AddComponent<Button>();
             button.onClick.AddListener(action);
             ButtonAppearance.Apply(button);
 
             var text = CreateText(go.transform, "Label", label, fontSize);
+            text.font = GameTheme.DisplayFont;
             text.color = GameTheme.Background;
             var textRect = text.rectTransform;
             textRect.anchorMin = Vector2.zero;
@@ -353,14 +358,6 @@ namespace Alzheimer.Client.UI
             rect.anchorMax = anchorMax;
             rect.anchoredPosition = Vector2.zero;
             rect.sizeDelta = size;
-        }
-
-        private static Font GetFont()
-        {
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (font == null)
-                font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-            return font;
         }
     }
 }

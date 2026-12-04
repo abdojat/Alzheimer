@@ -23,7 +23,7 @@ namespace Alzheimer.Client.UI
             PlayerId = playerId;
             _rect = (RectTransform)transform;
             _badge = gameObject.AddComponent<Image>();
-            _badge.sprite = RoundTableLayout.OvalSprite;
+            GameTheme.Rounded(_badge);
             _badge.raycastTarget = false;
             _outline = gameObject.AddComponent<Outline>();
             _outline.effectDistance = new Vector2(2, -2);
@@ -61,8 +61,8 @@ namespace Alzheimer.Client.UI
                 + (view.CallerId == PlayerId ? " · ALZHEIMER" : "")
                 + $"\n{player.HandCount} cards · {player.CumulativeScore} pts"
                 + (player.RoundPenaltyPoints > 0 ? $" · +{player.RoundPenaltyPoints}" : "");
-            _badge.color = active ? GameTheme.Alpha(GameTheme.Background, 0.95f)
-                : local ? GameTheme.Alpha(GameTheme.Background, 0.9f) : GameTheme.Alpha(GameTheme.Background, 0.65f);
+            _badge.color = active ? GameTheme.DeepSurface
+                : local ? GameTheme.DeepSurface : GameTheme.DeepSurface;
             Reconcile(player.HandCount, selectable, selected);
         }
 

@@ -51,6 +51,7 @@ namespace Alzheimer.Client.UI
         public void Initialize(GameObject root)
         {
             var panel = CreatePanel(root.transform, "Table", GameTheme.Background);
+            PartyBackdrop.Panel(panel.transform, "ActionPaper", new Vector2(.785f, .015f), new Vector2(.995f, .99f));
             var tableObject = new GameObject("RoundTable", typeof(RectTransform));
             tableObject.transform.SetParent(panel.transform, false);
             var tableRect = (RectTransform)tableObject.transform;
@@ -61,7 +62,7 @@ namespace Alzheimer.Client.UI
             _table.Initialize();
             _table.BackgroundTapped += CancelSelection;
             _turn = CreateText(panel.transform, "Turn", "Waiting for server state", 38);
-            _turn.fontStyle = FontStyle.Bold;
+            _turn.fontStyle = FontStyle.Normal;
             SetAnchored(_turn.rectTransform, new Vector2(0.39f, 0.965f), new Vector2(0.39f, 0.965f), new Vector2(1150f, 70f));
 
             _playersText = CreateText(panel.transform, "Players", "", 22);
@@ -1042,7 +1043,7 @@ namespace Alzheimer.Client.UI
         {
             _drawnArtwork?.Hide();
             if (_drawnCardImage != null)
-                _drawnCardImage.color = GameTheme.Background;
+                _drawnCardImage.color = GameTheme.Accent;
         }
 
         private Button CreateActionButton(string label, UnityEngine.Events.UnityAction action)
@@ -1141,7 +1142,7 @@ namespace Alzheimer.Client.UI
             go.transform.SetParent(_actionParent, false);
             var text = go.AddComponent<Text>();
             text.text = value;
-            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            GameTheme.StyleText(text);
             text.fontSize = 23;
             text.color = GameTheme.Card;
             text.alignment = TextAnchor.MiddleLeft;
@@ -1249,7 +1250,7 @@ namespace Alzheimer.Client.UI
             rect.anchorMin = rect.anchorMax = anchor;
             rect.sizeDelta = SeatLayoutCalculator.PileCardSize;
             var image = go.AddComponent<Image>();
-            image.color = name == "Draw Pile" ? GameTheme.Background : GameTheme.Card;
+            image.color = name == "Draw Pile" ? GameTheme.Accent : GameTheme.Card;
             var border = go.AddComponent<Outline>();
             border.effectColor = GameTheme.Reward;
             border.effectDistance = new Vector2(2f, -2f);
@@ -1291,7 +1292,7 @@ namespace Alzheimer.Client.UI
             rect.sizeDelta = new Vector2(800f, 100f);
             var text = go.AddComponent<Text>();
             text.text = value;
-            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            GameTheme.StyleText(text, fontSize >= 38 || name == "Label");
             text.fontSize = fontSize;
             text.alignment = TextAnchor.MiddleCenter;
             text.color = GameTheme.Card;

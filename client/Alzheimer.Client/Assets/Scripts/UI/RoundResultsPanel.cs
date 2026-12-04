@@ -11,7 +11,8 @@ namespace Alzheimer.Client.UI
         {
             var row = new GameObject(header ? "ScoreHeader" : "ScoreRow", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             row.transform.SetParent(parent, false);
-            row.GetComponent<Image>().color = header ? GameTheme.Accent : GameTheme.Background;
+            row.GetComponent<Image>().color = header ? GameTheme.Reward : GameTheme.Surface;
+            GameTheme.Rounded(row.GetComponent<Image>());
             row.GetComponent<LayoutElement>().preferredHeight = 54f;
             var layout = row.GetComponent<HorizontalLayoutGroup>();
             layout.padding = new RectOffset(12, 12, 4, 4); layout.spacing = 8;
@@ -20,7 +21,8 @@ namespace Alzheimer.Client.UI
             for (var i = 0; i < values.Length; i++)
             {
                 var label = RoundTableLayout.Label(row.transform, "Column" + i, 23);
-                label.color = header ? GameTheme.Background : GameTheme.Card;
+                label.color = GameTheme.Ink;
+                GameTheme.StyleText(label, i > 0);
                 label.text = values[i]; label.fontStyle = header ? FontStyle.Bold : FontStyle.Normal;
                 label.alignment = i == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
                 label.gameObject.AddComponent<LayoutElement>().flexibleWidth = i == 0 ? 2f : 1f;
@@ -74,7 +76,7 @@ namespace Alzheimer.Client.UI
             var rect = (RectTransform)Panel.transform;
             rect.anchorMin = new Vector2(.10f, .13f); rect.anchorMax = new Vector2(.90f, .86f);
             rect.offsetMin = rect.offsetMax = Vector2.zero;
-            Panel.GetComponent<Image>().color = GameTheme.Alpha(GameTheme.Background, 0.98f);
+            GameTheme.PaperPanel(Panel.GetComponent<Image>(), GameTheme.DeepSurface);
             Panel.AddComponent<RectMask2D>();
             var content = new GameObject("ResultsContent", typeof(RectTransform)); content.transform.SetParent(Panel.transform, false);
             var contentRect = (RectTransform)content.transform;

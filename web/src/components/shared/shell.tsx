@@ -35,7 +35,7 @@ export function Shell() {
             <header className="site-header">
                 <Link className="brand" href={`/${locale}`}>
                     <img
-                        src="/images/alzheimer-blue.svg"
+                        src="/images/alzheimer-party.svg"
                         alt=""
                         width="40"
                         height="40"
