@@ -1,5 +1,55 @@
 # Alzheimer — implementation roadmap and verified status
 
+## Release v1.4.0: numeric room codes - 2026-12-04
+
+The owner requested numeric room codes, GitHub publication, installation on the
+connected phone, and a new release. Room codes are now six ASCII digits generated
+with cryptographic randomness, zero-padded and collision-checked under the existing
+store lock. The server rejects malformed codes before joining. Codes remain strings
+in protocol v1, preserving leading zeroes and all existing gameplay contracts.
+Web and Unity entry fields use numeric keyboards and normalize Arabic/Persian
+keyboard digits to ASCII; browser English/Arabic instructions now say six digits.
+The web package version is 1.4.0; Unity build settings use 1.4.0 / Android code 4.
+
+Validation and delivery:
+
+- `dotnet run --project tests/Alzheimer.Server.IntegrationTests -c Release`:
+  253 assertions passed, including numeric generation, uniqueness, malformed input,
+  whitespace-preserving joins and a real SignalR numeric create/join response.
+- `dotnet run --project tests/Alzheimer.SmokeTests`: 1,869 assertions passed.
+- In `web/`, `npm run typecheck`, `npm test` (40 tests), and `npm run build` passed.
+- In `web/`, `npm run test:e2e`: all nine browser scenarios passed, including
+  real numeric room creation/joining and all existing gameplay/layout checks.
+- Unity 6000.6.10f1 `-batchmode -nographics -projectPath client/Alzheimer.Client
+  -runTests -testPlatform PlayMode -testResults <absolute builds/release-v1.4.0-unity.xml>
+  -logFile <absolute builds/release-v1.4.0-unity.log>`: 50 passed, zero failed,
+  two opt-in live/device skips. Added checks cover the numeric keyboard, character
+  limit, letter/sign rejection, localized digits and leading-zero preservation.
+- Live production verification after pushing `36ac523`: two independent SignalR
+  clients created and joined numeric room `510317` on the configured HTTPS server;
+  both clients disconnected afterward. This validates room creation/joining, not
+  an on-device scored match.
+- Unity `-batchmode -nographics -quit -projectPath client/Alzheimer.Client
+  -executeMethod Alzheimer.Client.Editor.BuildAndroid.Build
+  -output <absolute builds/Alzheimer-v1.4.0-android-arm64.apk>
+  -logFile <absolute builds/release-v1.4.0-android.log>` succeeded. `aapt dump badging`
+  confirmed version 1.4.0/code 4 and ARM64. Adaptive and six-density legacy icons
+  were validated by the build hooks.
+- `adb -s <connected device> install -r builds/Alzheimer-v1.4.0-android-arm64.apk`:
+  Success on the connected 2502FRA65G phone. `dumpsys package` confirmed 1.4.0/code 4;
+  `am start -n com.yourstudio.alzheimer/com.unity3d.player.UnityPlayerActivity`
+  succeeded. The app retained a running process and was the focused/resumed activity.
+  The phone screenshot was inspected; the redesigned menu rendered and reported
+  a server connection. Sampled app-process launch logs contained no fatal exception.
+  No automated gesture acceptance or full on-device scored round is claimed.
+- GitHub release target: [v1.4.0](https://github.com/abdojat/Alzheimer/releases/tag/v1.4.0),
+  with `Alzheimer-v1.4.0-android-arm64.apk` and `SHA256SUMS.txt`. APK SHA-256:
+  `6b6624e73a9987113c387a76757daffb9bffbc7e74cab4c3af5ed8b49ecc39f5`.
+  Source changes were committed separately for the visual redesign and numeric
+  codes/versioning. This documentation-only validation record uses `[skip render]`
+  to preserve the already verified live server revision without another deployment.
+
+
 ## Party-paper visual redesign - 2026-12-04
 
 Completed the web/Android presentation milestone: shared orange/green/lime/vanilla
