@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Alzheimer.Client.Networking;
 using UnityEngine;
@@ -47,6 +48,12 @@ namespace Alzheimer.Client.UI
         private string _viewedDrawnCardId;
         private bool _initialRevealRequested;
         private int _jackRevealIndex = -1;
+        private bool _restartPending;
+        private bool _wasMatchCompleted;
+        private Text _swapNotice;
+        private GameObject _swapPopup;
+        private float _swapNoticeUntil;
+        private long _swapSequence;
 
         public void Initialize(GameObject root)
         {
@@ -105,6 +112,9 @@ namespace Alzheimer.Client.UI
             _timer.fontSize = 25;
             _timer.color = GameTheme.Reward;
             SetAnchored(_timer.rectTransform, new Vector2(0.39f, 0.34f), new Vector2(0.39f, 0.34f), new Vector2(1150f, 42f));
+            _swapNotice = CreateText(panel.transform, "KingSwapNotice", "", 24);
+            SetAnchored(_swapNotice.rectTransform, new Vector2(.39f, .27f), new Vector2(.39f, .27f), new Vector2(1100, 60));
+            _swapNotice.gameObject.SetActive(false);
 
             _drawnCardText = CreateText(panel.transform, "DrawnCardReveal", "", 36);
             _drawnCardText.fontSize = 30;
@@ -201,6 +211,8 @@ namespace Alzheimer.Client.UI
 
         private void Update()
         {
+            if (_swapNotice != null && Time.unscaledTime >= _swapNoticeUntil)
+                ClearSwapNotice();
             var publicView = _network?.PublicGame;
             var isReactionPhase = publicView?.Phase == GamePhaseV1.AwaitingReactionResolution;
             var reactionOpen = isReactionPhase
@@ -277,6 +289,7 @@ namespace Alzheimer.Client.UI
 
         private void HandleRoomClosed()
         {
+            ClearSwapNotice();
             _animations.Cancel();
             _table.DismissMagnifier();
             _roomUnavailable = true;
@@ -322,6 +335,7 @@ namespace Alzheimer.Client.UI
 
         private void HandleRejected(string error)
         {
+            _restartPending = false;
             ClearKingTarget();
             _submissionPending = false;
             _pendingCommandId = null;
@@ -340,14 +354,48 @@ namespace Alzheimer.Client.UI
         {
             _animations.Apply(update);
             _feedback.Apply(update);
+            var action = update?.Presentation;
+            if (update == null || update.Sequence <= _swapSequence
+                || action?.Action != GameplayActionV1.ResolveKingAbility || update.View == null) return;
+            _swapSequence = update.Sequence;
+            ClearSwapNotice();
+            var positions = FindPlayerName(update.View, action.PlayerId) + " / " + ClientLanguage.Translate("Card") + " " + (action.HandIndex.GetValueOrDefault() + 1)
+                + " <-> " + FindPlayerName(update.View, action.TargetPlayerId) + " / " + ClientLanguage.Translate("Card") + " " + (action.TargetHandIndex.GetValueOrDefault() + 1);
+            _swapNotice.text = positions;
+            _swapNotice.gameObject.SetActive(true);
+            _swapNoticeUntil = Time.unscaledTime + 5f;
+            if (action.TargetPlayerId == _network?.LocalPlayerId)
+                _swapPopup = InformationPopup.Show(transform, "Your card was switched", positions + "\n"
+                    + ClientLanguage.Translate("A King swapped these two positions. Both cards stay face down; your incoming card is unknown."));
+        }
+
+        private void ClearSwapNotice()
+        {
+            if (_swapNotice != null) _swapNotice.gameObject.SetActive(false);
+            if (_swapPopup != null) { _swapPopup.SetActive(false); Destroy(_swapPopup); _swapPopup = null; }
         }
 
         private void HandlePublicState(PublicGameViewV1 publicView)
         {
             if (publicView == null)
                 return;
+            if (_wasMatchCompleted && !publicView.MatchCompleted)
+            {
+                _dismissedResultRound = 0;
+                _announcedRound = 0;
+                _announcedCaller = null;
+                _selectedPeekIndices.Clear();
+                _selectedHandIndex = -1;
+                _viewedDrawnCardId = null;
+                _initialRevealRequested = false;
+                _jackRevealIndex = -1;
+                _animations.ResetMatch();
+            }
+            _wasMatchCompleted = publicView.MatchCompleted;
+            if (!publicView.MatchCompleted) _restartPending = false;
             if (_announcedRound != publicView.RoundNumber)
             {
+                ClearSwapNotice();
                 _announcedRound = publicView.RoundNumber;
                 _announcedCaller = null;
             }
@@ -363,7 +411,9 @@ namespace Alzheimer.Client.UI
             _animations.Observe(publicView);
             var activeName = FindPlayerName(publicView, publicView.ActivePlayerId);
             var turnQueue = publicView.PendingFinalTurnPlayerIds;
-            if (publicView.IsFinalTurnMode)
+            if (publicView.MatchCompleted)
+                _turn.text = "Match complete";
+            else if (publicView.IsFinalTurnMode)
                 _turn.text = $"Round {publicView.RoundNumber}   /   Final turn · {activeName}";
             else
                 _turn.text = $"Round {publicView.RoundNumber}   /   {activeName}'s turn";
@@ -382,7 +432,8 @@ namespace Alzheimer.Client.UI
                 && (publicView.IsFinalTurnMode || !string.IsNullOrEmpty(publicView.CallerId)))
             {
                 _playersText.text += "\nFinal-turn queue: " + FormatPlayerQueue(publicView, turnQueue);
-                _turn.text += "\nFinal turns: " + FormatPlayerQueue(publicView, turnQueue);
+                if (!publicView.MatchCompleted)
+                    _turn.text += "\nFinal turns: " + FormatPlayerQueue(publicView, turnQueue);
             }
             _status.text = FormatPhase(publicView.Phase)
                 + (string.IsNullOrEmpty(publicView.CallerId)
@@ -554,6 +605,14 @@ namespace Alzheimer.Client.UI
         private void RenderPrimaryActions(PlayerGameViewV1 privateView)
         {
             var publicView = privateView.Public;
+            if (publicView.MatchCompleted)
+            {
+                _status.text = "The lowest total score wins. Start again in this room or leave the room.";
+                if (_network?.LocalPlayerId == publicView.HostPlayerId)
+                    CreateActionButton("Start again", RestartMatch).interactable = !_roomUnavailable && !_restartPending;
+                else AddInfoBlock("The host can start a fresh match for everyone in this room.");
+                return;
+            }
             var isLocalTurn = publicView.ActivePlayerId == _network?.LocalPlayerId;
             if (publicView.Phase == GamePhaseV1.WaitingForInitialPeeks)
             {
@@ -629,6 +688,7 @@ namespace Alzheimer.Client.UI
 
         private void AddRevealActions(PlayerGameViewV1 privateView)
         {
+            if (privateView.Public.MatchCompleted) return;
             if (HasSelectedKnownCard(privateView))
                 CreateActionButton("REVEAL SELECTED (5 SEC)", RevealSelectedCards);
             if (privateView.PendingDrawnCard != null)
@@ -639,8 +699,13 @@ namespace Alzheimer.Client.UI
         {
             var publicView = privateView.Public;
             var result = publicView?.LastCompletedRound;
-            if (result == null || result.RoundNumber <= _dismissedResultRound)
-                return;
+            if (result == null) return;
+            CreateActionButton("Round results", () =>
+            {
+                _dismissedResultRound = 0;
+                RenderActions(_network?.PrivateGame ?? privateView);
+            });
+            if (result.RoundNumber <= _dismissedResultRound) return;
 
             var text = new StringBuilder();
             text.AppendLine($"ROUND {result.RoundNumber} COMPLETE - {FormatRoundReason(result.Reason)}");
@@ -670,18 +735,42 @@ namespace Alzheimer.Client.UI
             });
             dismiss.interactable = !_submissionPending;
             AddInfoBlock(text.ToString());
+            if (publicView.MatchCompleted)
+            {
+                AddInfoBlock(Array.IndexOf(publicView.WinnerPlayerIds ?? Array.Empty<string>(), _network?.LocalPlayerId) >= 0
+                    ? "You won!" : "Match complete");
+                AddInfoBlock(ClientLanguage.Translate("Reached 100 points:") + " " + string.Join(" / ",
+                    (result.Scores ?? Array.Empty<PlayerRoundScoreViewV1>()).Where(s => s != null && s.CumulativeScore >= 100)
+                        .Select(s => FindPlayerName(publicView, s.PlayerId))));
+                AddInfoBlock("The lowest total score wins. Start again in this room or leave the room.");
+                if (_network?.LocalPlayerId == publicView.HostPlayerId)
+                    CreateActionButton("Start again", RestartMatch).interactable = !_roomUnavailable && !_restartPending;
+                else AddInfoBlock("The host can start a fresh match for everyone in this room.");
+                CreateActionButton("Leave room", LeaveTable);
+            }
             RoundResultsPanel.AddScoreRow(_resultParent, "Player", "Base", "Round", "Total", true);
             if (result.Scores != null)
-                foreach (var score in result.Scores)
+                foreach (var score in result.Scores.Where(s => s != null).OrderBy(s => s.CumulativeScore))
                     if (score != null)
                         RoundResultsPanel.AddScoreRow(_resultParent, FindPlayerName(publicView, score.PlayerId),
-                            score.BaseScore.ToString(), score.AdjustedRoundScore.ToString(), score.CumulativeScore.ToString());
+                            score.BaseScore.ToString(), score.AdjustedRoundScore.ToString(), score.CumulativeScore.ToString(),
+                            winner: publicView.MatchCompleted && Array.IndexOf(publicView.WinnerPlayerIds ?? Array.Empty<string>(), score.PlayerId) >= 0);
             if (result.RevealedHands != null)
                 foreach (var hand in result.RevealedHands)
                     if (hand != null)
                         RoundResultsPanel.AddHand(_resultParent, FindPlayerName(publicView, hand.PlayerId),
                             hand.Cards, FormatCard);
             _actionParent = previousParent;
+        }
+
+        private void RestartMatch()
+        {
+            var view = _network?.PublicGame;
+            if (_roomUnavailable || _restartPending || _submissionPending || view?.MatchCompleted != true
+                || view.HostPlayerId != _network.LocalPlayerId) return;
+            _restartPending = true;
+            RenderActions(_network.PrivateGame);
+            _network.StartMatch();
         }
 
         private void RenderAbilityResolution(PlayerGameViewV1 privateView)

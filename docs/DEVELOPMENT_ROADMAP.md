@@ -907,3 +907,85 @@ Executed validation:
 
 Full bidirectional layout and translation of arbitrary server diagnostic text
 remain outside this fix; existing language support acceptance remains open.
+
+### Android/web parity (2026-12-05)
+
+Owner request: bring Android appearance, behavior and functionality closer to the
+current web app. Comparison found the shared party-paper palette, card artwork,
+lobby commands, gameplay actions and presentation settings already present.
+
+First milestone implemented: the recent web match-end and King feedback
+experience. Acceptance criteria: sorted score rows with every server-declared
+winner highlighted; clear completion/100-point messaging; host-only restart through
+the existing authoritative StartMatchV1 endpoint; results can be hidden/reopened;
+no turn prompts after match completion; fresh-match presentation state resets.
+King swaps show public names and numbered positions for five seconds, notify the
+target, and animate face-down cards between rendered slots for 1.8 seconds.
+State-only transitions do not cancel the swap. Reduced-motion mode retains notices.
+No rule, server, protocol, scene or asset GUID changes.
+
+Second small milestone: main-menu access to the existing settings and the
+same English/Arabic quick-start guide used on the web landing page. Enlarged the
+settings panel so its existing controls fit within the panel's landscape bounds.
+
+Validation executed:
+- `dotnet run --project tests/Alzheimer.SmokeTests`: 1,869 assertions passed.
+- `dotnet build client/Alzheimer.Client/Alzheimer.Client.slnx`: passed with 25
+  existing protocol serialization warnings, zero errors. Log:
+  `builds/validation/web-parity-compile-debug.log`.
+- Unity 6000.6.10f1 batch Play Mode: **54 passed, zero failed, two intentional
+  live/manual skips**, including ranked results, tied-winner highlights,
+  host/guest restart controls, results reopening, King notice privacy/expiry,
+  state-update motion persistence, and menu settings/help.
+  Command: `Unity.exe -batchmode -nographics -projectPath
+  D:/Users/abdal/Desktop/Alzheimer/client/Alzheimer.Client -runTests
+  -testPlatform PlayMode -testResults
+  D:/Users/abdal/Desktop/Alzheimer/builds/validation/web-parity.xml -logFile
+  D:/Users/abdal/Desktop/Alzheimer/builds/validation/web-parity-retry.log`.
+- `./client/Alzheimer.Client/build-android.ps1 -UnityExe
+  'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe'`: succeeded,
+  including wrapper freshness check. ARM64 IL2CPP development APK:
+  `builds/android/Alzheimer.apk` (63,360,229 bytes).
+  Logs: `builds/validation/web-parity-build.log` and
+  `builds/validation/web-parity-build-unity.log`.
+- `Unity.exe -batchmode -quit -projectPath
+  D:/Users/abdal/Desktop/Alzheimer/client/Alzheimer.Client -executeMethod
+  Alzheimer.Client.Editor.PartyDesignPreview.Export -logFile
+  D:/Users/abdal/Desktop/Alzheimer/builds/validation/web-parity-preview.log`:
+  succeeded. Inspected `builds/design/unity-menu.png` and `unity-table.png`.
+  The menu preview exposed an Editor-only Connect/help spacing issue; moved
+  Connect lower and rebuilt the APK. These static previews do not validate live
+  gameplay or physical touch.
+- `git diff --check`: passed.
+
+Initial batch and interactive Unity launches/build failed with exit 198 and
+missing Editor license entitlements. The owner refreshed the license; the retry
+then ran the tests and built the APK successfully. Initial Release compilation
+also failed because the generated Editor project referenced the missing Debug DLL;
+normal Debug compilation succeeded. Generated project files were not edited.
+
+Remaining acceptance: inspect English and Arabic menu/settings/results and swap
+feedback on a landscape phone, and complete a mixed web/Android match including
+host restart. No fresh installation or physical-phone check. Full web equivalence
+is not claimed: the browser's theme switch, complete RTL layout and separate
+responsive landing/lobby layouts still differ from the native landscape presentation.
+
+### Release v1.5.0 (2026-12-05)
+
+Published the Android/web parity changes with clear commit and release notes.
+Android and web package metadata use 1.5.0; Android version code is 5.
+No dependencies were upgraded. The ARM64 APK remains a development build.
+
+Validation: the parity milestone above passed 1,869 core assertions and 54 Unity
+Play Mode tests (zero failures, two intentional live/manual skips). The release
+version-only update was rebuilt using:
+`./client/Alzheimer.Client/build-android.ps1 -UnityExe
+'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe'`.
+Freshness verification succeeded. `aapt dump badging builds/android/Alzheimer.apk`
+confirmed `versionName='1.5.0'` and `versionCode='5'`.
+Logs: `builds/validation/v1.5.0-build.log` and `v1.5.0-build-unity.log`.
+
+Release assets: `Alzheimer-v1.5.0-android-arm64.apk` (44,303,043 bytes) and
+`SHA256SUMS.txt`. A byte-identical APK was copied to
+`D:/Users/abdal/Desktop/Alzheimer-v1.5.0-android-arm64.apk`; SHA-256 comparison passed.
+No new physical-phone installation or gameplay validation was performed.

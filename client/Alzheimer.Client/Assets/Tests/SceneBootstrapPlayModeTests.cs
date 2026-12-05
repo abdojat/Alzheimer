@@ -531,6 +531,68 @@ namespace Alzheimer.Client.Tests
         }
 
         [Test]
+        public void MenuOpensSettingsAndWebHowToPlayGuide()
+        {
+            var root = new GameObject("MenuHelpTest", typeof(RectTransform));
+            try
+            {
+                var menu = root.AddComponent<MainMenuScreen>(); menu.Initialize(root);
+                var settings = root.transform.Find("Background/LocalSettings").gameObject;
+                Assert.That(settings.activeSelf, Is.False);
+                root.transform.Find("Background/Settings").GetComponent<Button>().onClick.Invoke();
+                Assert.That(settings.activeSelf, Is.True);
+                Assert.That(settings.GetComponentInChildren<Slider>(), Is.Not.Null);
+                root.transform.Find("Background/HowToPlay").GetComponent<Button>().onClick.Invoke();
+                var guide = root.transform.Find("InformationPopup/Dialog/Message").GetComponent<Text>().text;
+                Assert.That(guide, Does.Contain("Draw every turn"));
+                Assert.That(guide, Does.Contain("throw matching ranks"));
+                Assert.That(guide, Does.Contain("After resolving your draw"));
+                Assert.That(guide, Does.Contain("J/Q/K 20"));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void KingSwapNoticeUsesPublicPositionsExpiresAndDoesNotRepeat()
+        {
+            var manager = GetNetworkManager(out var created);
+            var root = new GameObject("SwapFeedbackTest", typeof(RectTransform));
+            try
+            {
+                manager.Disconnect();
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "guest");
+                var view = CreatePublicView(GamePhaseV1.AwaitingPostResolutionDecision);
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), view);
+                var screen = root.AddComponent<GameTableScreen>(); screen.Initialize(root);
+                var transition = new GamePublicUpdateV1 { Sequence = 42, View = view,
+                    Presentation = new PresentationActionV1 { Action = GameplayActionV1.ResolveKingAbility,
+                        PlayerId = "host", HandIndex = 0, TargetPlayerId = "guest", TargetHandIndex = 1 } };
+                InvokePrivate(screen, "HandleTransition", transition);
+                var notice = GetPrivateField<Text>(screen, "_swapNotice");
+                Assert.That(notice.text, Is.EqualTo("Host / Card 1 <-> Guest / Card 2"));
+                Assert.That(notice.gameObject.activeSelf, Is.True);
+                var popup = GetPrivateField<GameObject>(screen, "_swapPopup");
+                Assert.That(popup.activeSelf, Is.True);
+                Assert.That(popup.GetComponentInChildren<Text>().text, Does.Contain("incoming card is unknown"));
+                InvokePrivate(screen, "HandlePublicState", view);
+                Assert.That(notice.gameObject.activeSelf, Is.True);
+                typeof(GameTableScreen).GetField("_swapNoticeUntil", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(screen, Time.unscaledTime - 1f);
+                InvokePrivate(screen, "Update");
+                Assert.That(notice.gameObject.activeSelf, Is.False);
+                Assert.That(popup.activeSelf, Is.False);
+                InvokePrivate(screen, "HandleTransition", transition);
+                Assert.That(notice.gameObject.activeSelf, Is.False);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                ResetNetworkManager(manager);
+                if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
+        [Test]
         public void CompletedRoundPresentationSurvivesNewRoundAndShowsTiedWinners()
         {
             var manager = GetNetworkManager(out var created);
@@ -595,16 +657,31 @@ namespace Alzheimer.Client.Tests
                 Assert.That(System.Array.Exists(header, row => row.name == "ScoreHeader"), Is.True);
                 var rows = System.Array.FindAll(header, row => row.name == "ScoreRow" && row.gameObject.activeSelf);
                 Assert.That(rows.Length, Is.EqualTo(2));
-                Assert.That(rows[0].transform.Find("Column0").GetComponent<Text>().text, Is.EqualTo("Host"));
-                Assert.That(rows[0].transform.Find("Column1").GetComponent<Text>().text, Is.EqualTo("4"));
-                Assert.That(rows[0].transform.Find("Column2").GetComponent<Text>().text, Is.EqualTo("8"));
-                Assert.That(rows[0].transform.Find("Column3").GetComponent<Text>().text, Is.EqualTo("8"));
+                Assert.That(rows[0].transform.Find("Column0").GetComponent<Text>().text, Is.EqualTo("Guest"));
+                Assert.That(rows[1].transform.Find("Column1").GetComponent<Text>().text, Is.EqualTo("4"));
+                Assert.That(rows[1].transform.Find("Column2").GetComponent<Text>().text, Is.EqualTo("8"));
+                Assert.That(rows[1].transform.Find("Column3").GetComponent<Text>().text, Is.EqualTo("8"));
+                foreach (var row in rows) Assert.That(row.GetComponent<Image>().color, Is.EqualTo(GameTheme.Reward));
+                Assert.That(FindActionLabel(root.transform, "Start again"), Is.Not.Null);
+                Assert.That(FindActionLabel(root.transform, "You won!"), Is.Not.Null);
+                Assert.That(GetPrivateField<Text>(screen, "_turn").text, Is.EqualTo("Match complete"));
                 var revealed = System.Array.Find(root.GetComponentsInChildren<CardView>(true), c => c.name == "RevealedCard");
                 Assert.That(revealed, Is.Not.Null);
                 Assert.That(revealed.IsRevealed, Is.True);
                 Assert.That(revealed.transform.Find("TopCorner").GetComponent<Text>().text, Does.Contain("4"));
                 Assert.That(resultsText, Does.Contain("Final-turn order: Guest"));
                 Assert.That(resultsText, Does.Contain("Match winners: Host -> Guest"));
+                var dismiss = FindActionLabel(root.transform, "HIDE ROUND RESULTS").GetComponentInParent<Button>();
+                dismiss.onClick.Invoke();
+                Assert.That(GetPrivateField<GameObject>(screen, "_resultOverlay").activeSelf, Is.False);
+                FindActionLabel(root.transform, "Round results").GetComponentInParent<Button>().onClick.Invoke();
+                Assert.That(GetPrivateField<GameObject>(screen, "_resultOverlay").activeSelf, Is.True);
+
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "guest");
+                InvokePrivate(screen, "HandlePrivateState", privateView);
+                Assert.That(Array.Exists(root.GetComponentsInChildren<Button>(), b => b.name == "Start again"), Is.False);
+                Assert.That(FindActionLabel(root.transform, "The host can start"), Is.Not.Null);
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
 
                 publicView.Phase = GamePhaseV1.FinalPhase;
                 publicView.IsFinalTurnMode = true;
@@ -615,6 +692,7 @@ namespace Alzheimer.Client.Tests
 
                 publicView.Phase = GamePhaseV1.WaitingForInitialPeeks;
                 publicView.IsFinalTurnMode = false;
+                publicView.MatchCompleted = false;
                 InvokePrivate(screen, "HandlePublicState", publicView);
                 Assert.That(GetPrivateField<Text>(screen, "_turn").text, Does.Contain("Round 2"));
                 Assert.That(FindActionLabel(root.transform, "ROUND 1 COMPLETE"), Is.Not.Null);

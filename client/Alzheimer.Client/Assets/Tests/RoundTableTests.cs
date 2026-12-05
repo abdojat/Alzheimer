@@ -121,13 +121,17 @@ namespace Alzheimer.Client.Tests
                 Assert.That(coordinator.ActiveMotionCount, Is.EqualTo(3));
                 var motions = go.GetComponentsInChildren<CardMotionView>(true);
                 Assert.That(motions.Length, Is.EqualTo(3));
+                coordinator.Apply(new GamePublicUpdateV1 { Sequence = 2, View = view });
+                Assert.That(motions[0].IsRunning, Is.True, "State updates must preserve swap motion.");
+                motions[0].Tick(Time.unscaledTime + 1f);
+                Assert.That(motions[0].IsRunning, Is.True, "Swaps remain visible for 1.8 seconds.");
                 foreach (var motion in motions)
                 {
                     Assert.That(motion.transform.Find("TopCorner").GetComponent<UnityEngine.UI.Text>().text, Is.Empty);
-                    motion.Tick(Time.unscaledTime + 1f);
+                    motion.Tick(Time.unscaledTime + 2f);
                     Assert.That(motion.gameObject.activeSelf, Is.False);
                 }
-                for (var i = 2; i < 100; i++) { update.Sequence = i; coordinator.Apply(update); }
+                for (var i = 3; i < 100; i++) { update.Sequence = i; coordinator.Apply(update); }
                 Assert.That(go.GetComponentsInChildren<CardMotionView>(true).Length, Is.EqualTo(3));
                 coordinator.Cancel(); Assert.That(coordinator.ActiveMotionCount, Is.Zero);
                 foreach (var motion in motions) Assert.That(motion.IsRunning, Is.False);

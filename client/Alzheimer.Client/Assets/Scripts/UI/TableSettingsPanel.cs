@@ -11,7 +11,7 @@ namespace Alzheimer.Client.UI
             _panel = new GameObject("LocalSettings", typeof(RectTransform), typeof(Image));
             _panel.transform.SetParent(parent, false);
             var rect = (RectTransform)_panel.transform;
-            rect.anchorMin = new Vector2(.48f, .29f); rect.anchorMax = new Vector2(.97f, .80f);
+            rect.anchorMin = new Vector2(.23f, .14f); rect.anchorMax = new Vector2(.77f, .86f);
             rect.offsetMin = rect.offsetMax = Vector2.zero;
             GameTheme.PaperPanel(_panel.GetComponent<Image>(), GameTheme.DeepSurface);
             var layout = _panel.AddComponent<VerticalLayoutGroup>();

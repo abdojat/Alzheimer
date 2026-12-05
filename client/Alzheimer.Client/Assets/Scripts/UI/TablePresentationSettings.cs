@@ -8,7 +8,7 @@ namespace Alzheimer.Client.UI
     {
         public const float MoveSeconds = .28f;
         public const float FlipSeconds = .25f;
-        public const float SwapSeconds = .46f;
+        public const float SwapSeconds = 1.8f;
         public const float BannerSeconds = .60f;
         public static bool ReducedMotion
         {

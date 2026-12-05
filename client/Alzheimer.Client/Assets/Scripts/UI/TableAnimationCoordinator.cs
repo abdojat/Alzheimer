@@ -48,6 +48,14 @@ namespace Alzheimer.Client.UI
             if (_previous == null) _previous = view;
         }
 
+        public void ResetMatch()
+        {
+            Cancel();
+            _round = 0;
+            _dealtRound = 0;
+            _previous = null;
+        }
+
         private void Deal(PublicGameViewV1 view)
         {
             if (_dealtRound == view.RoundNumber) return;
@@ -71,10 +79,10 @@ namespace Alzheimer.Client.UI
         {
             if (update == null || update.Sequence <= _sequence) return;
             _sequence = update.Sequence;
-            // No backlog: a newer sequence cancels obsolete ghosts and starts from current projection.
-            Cancel();
             var view = update.View;
             var action = update.Presentation;
+            // State-only transitions (including reaction Done) must not interrupt a confirmed swap.
+            if (action != null && action.Action != GameplayActionV1.MarkReactionDone) Cancel();
             if (view?.Phase == GamePhaseV1.WaitingForInitialPeeks && _dealtRound != view.RoundNumber)
                 _pendingDeal = view;
             if (action != null)
@@ -96,9 +104,10 @@ namespace Alzheimer.Client.UI
                         Move(Slot(action.PlayerId, action.HandIndex ?? 0, count + 1), Point(_discard), .30f, 30, 0, TopFace(view));
                         Move(drawn, Point(_discard), .24f, -25, 0, PreviousDiscardFace(view)); break;
                     case GameplayActionV1.ResolveKingAbility:
-                        var target = Slot(action.TargetPlayerId, action.TargetHandIndex ?? 0, HandCount(view, action.TargetPlayerId));
-                        Move(slot, target, TablePresentationSettings.SwapSeconds, 65);
-                        Move(target, slot, TablePresentationSettings.SwapSeconds, 65);
+                        var source = Slot(action.PlayerId, action.HandIndex ?? 0, count, true);
+                        var target = Slot(action.TargetPlayerId, action.TargetHandIndex ?? 0, HandCount(view, action.TargetPlayerId), true);
+                        Move(source, target, TablePresentationSettings.SwapSeconds, 65);
+                        Move(target, source, TablePresentationSettings.SwapSeconds, 65);
                         Move(drawn, Point(_discard), .24f, -20, 0, TopFace(view)); break;
                     case GameplayActionV1.ResolveJackAbility:
                         Move(drawn, Point(_discard), .26f, 20, 0, TopFace(view)); break;
@@ -137,9 +146,11 @@ namespace Alzheimer.Client.UI
         private Vector2 Point(Transform target) => _layer.InverseTransformPoint(target.position);
         private Vector2 SeatPoint(string id) => id != null && _table.Seats.TryGetValue(id, out var seat)
             ? Point(seat.Hand) : Vector2.zero;
-        private Vector2 Slot(string id, int index, int count)
+        private Vector2 Slot(string id, int index, int count, bool rendered = false)
         {
             if (id == null || !_table.Seats.TryGetValue(id, out var seat)) return Vector2.zero;
+            if (rendered && index >= 0 && index < seat.Cards.Count && seat.Cards[index].gameObject.activeSelf)
+                return Point(seat.Cards[index].transform);
             var size = ((RectTransform)seat.transform).sizeDelta;
             count = Math.Max(1, count); index = Mathf.Clamp(index, 0, count - 1);
             var rect = SeatLayoutCalculator.CardRect(index, count, new Vector2(size.x - 12, size.y * .62f));

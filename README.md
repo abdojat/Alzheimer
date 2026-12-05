@@ -1,3 +1,18 @@
+Release v1.5.0 (2026-12-05): Android now includes web-style ranked results,
+winner highlights, host rematches, King-swap feedback, menu settings and bilingual
+quick-start help. Android version code 5. Download the ARM64 development APK and
+checksum from [GitHub Releases](https://github.com/abdojat/Alzheimer/releases/tag/v1.5.0).
+See the [validation record](docs/DEVELOPMENT_ROADMAP.md#release-v150-2026-12-05).
+
+Android/web parity update (2026-12-05): Android source now includes sorted results,
+highlighted winners, reopenable results, host match restart, five-second King-swap
+notifications and 1.8-second face-down swap motion. The menu exposes settings and
+the web's English/Arabic quick-start guide. Core smoke checks and generated Debug
+C# compilation passed. After refreshing the Unity license, Play Mode passed
+54 tests with zero failures and two opt-in skips; a fresh ARM64 development APK
+was built at `builds/android/Alzheimer.apk`. Full device parity is not yet verified.
+See [validation and remaining gaps](docs/DEVELOPMENT_ROADMAP.md#androidweb-parity-2026-12-05).
+
 Web match-end and King feedback (2026-12-04): final results explain the 100-point
 threshold, highlight all winners, sort totals and offer leaving the room. King
 swaps show public card-position labels, a target-player popup and slower face-down

@@ -10,6 +10,10 @@ namespace Alzheimer.Client.UI
         public static void Toggle() { PlayerPrefs.SetString("Alzheimer.Language", Arabic ? "en" : "ar"); PlayerPrefs.Save(); }
         private static readonly Dictionary<string,string> Translations = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase)
         {
+
+            { "Card", "\u0648\u0631\u0642\u0629" },
+            { "Round results", "\u0646\u062a\u0627\u0626\u062c \u0627\u0644\u062c\u0648\u0644\u0629" },
+            { "Reached 100 points:", "\u0648\u0635\u0644 \u0625\u0644\u0649 100 \u0646\u0642\u0637\u0629:" },
             { "MEMORY. MISCHIEF. FRIENDS.", "\u0630\u0627\u0643\u0631\u0629. \u0645\u0631\u062d. \u0623\u0635\u062f\u0642\u0627\u0621." },
             { "Your next game night starts here", "\u0644\u064a\u0644\u0629 \u0627\u0644\u0644\u0639\u0628 \u062a\u0628\u062f\u0623 \u0647\u0646\u0627" },
             { "Keep your cards close.", "\u0627\u062d\u062a\u0641\u0638 \u0628\u0623\u0648\u0631\u0627\u0642\u0643." },

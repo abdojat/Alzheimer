@@ -1,4 +1,4 @@
-﻿using Alzheimer.Client.Networking;
+using Alzheimer.Client.Networking;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -30,6 +30,12 @@ namespace Alzheimer.Client.UI
             languageRect.pivot = new Vector2(0, 1);
             languageRect.anchoredPosition = new Vector2(24, -20);
             languageRect.sizeDelta = new Vector2(280, 64);
+            var settings = panel.gameObject.AddComponent<TableSettingsPanel>();
+            settings.Initialize(panel.transform);
+            var settingsButton = CreateButton(panel.transform, "Settings", "SETTINGS", 24, new Vector2(.9f, .95f), settings.Show);
+            settingsButton.GetComponent<RectTransform>().sizeDelta = new Vector2(280, 64);
+            var helpButton = CreateButton(panel.transform, "HowToPlay", "How to play", 26, new Vector2(.25f, .29f), ShowHowToPlay);
+            helpButton.GetComponent<RectTransform>().sizeDelta = new Vector2(460, 64);
             var title = CreateText(panel.transform, "Title", "ALZHEIMER", 76);
             title.fontStyle = FontStyle.Normal;
             title.rectTransform.localRotation = Quaternion.Euler(0, 0, -3);
@@ -65,7 +71,7 @@ namespace Alzheimer.Client.UI
             _maxPlayers.text = "4";
 
             if (Application.platform != RuntimePlatform.Android)
-                CreateButton(panel.transform, "Connect", "CONNECT", 32, new Vector2(.25f, .22f), Connect);
+                CreateButton(panel.transform, "Connect", "CONNECT", 32, new Vector2(.25f, .19f), Connect);
             var createRoom = _createButton = CreateButton(panel.transform, "Create Room", "CREATE ROOM", 28, new Vector2(0.65f, 0.29f), CreateRoom);
             createRoom.GetComponent<RectTransform>().sizeDelta = new Vector2(330f, 90f);
             var joinRoom = _joinButton = CreateButton(panel.transform, "Join Room", "JOIN ROOM", 28, new Vector2(0.85f, 0.29f), JoinRoom);
@@ -116,6 +122,14 @@ namespace Alzheimer.Client.UI
                 RefreshLobbyButtons();
                 yield return new WaitForSecondsRealtime(5f);
             }
+        }
+
+        private void ShowHowToPlay()
+        {
+            var popup = InformationPopup.Show(transform, "How to play", "Remember two\nPeek at two of your four hidden cards. Then turn them back down.\n\nMake your move\nDraw every turn. Replace a card, discard, or activate a drawn Jack, Queen or King.\n\nTrust your memory\nAfter an ended turn, throw matching ranks. A wrong guess brings a penalty.\n\nCall Alzheimer\nAfter resolving your draw, call when you think your score is lowest. Everyone else gets a final turn.\nCard values: Joker \u22121 \u00b7 Ace 1 \u00b7 2\u20139 face value \u00b7 10 zero \u00b7 J/Q/K 20. Lowest cumulative score wins when someone reaches 100.");
+            var bounds = (RectTransform)popup.transform.Find("Dialog");
+            bounds.anchorMin = new Vector2(.12f, .13f);
+            bounds.anchorMax = new Vector2(.88f, .87f);
         }
 
         private void Connect()

@@ -5,7 +5,7 @@ namespace Alzheimer.Client.UI
     // One modal per screen; the backdrop consumes the dismissing tap.
     public static class InformationPopup
     {
-        public static void Show(Transform parent, string title, string message)
+        public static GameObject Show(Transform parent, string title, string message)
         {
             var existing = parent.Find("InformationPopup");
             if (existing != null)
@@ -42,6 +42,7 @@ namespace Alzheimer.Client.UI
             textRect.anchorMin = Vector2.zero; textRect.anchorMax = Vector2.one;
             textRect.offsetMin = new Vector2(28, 20); textRect.offsetMax = new Vector2(-28, -20);
             overlay.transform.SetAsLastSibling();
+            return overlay;
         }
     }
 

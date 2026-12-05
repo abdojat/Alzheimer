@@ -7,11 +7,11 @@ namespace Alzheimer.Client.UI
     {
         public GameObject Panel { get; private set; }
         public Transform Content { get; private set; }
-        public static void AddScoreRow(Transform parent, string player, string basis, string round, string total, bool header = false)
+        public static void AddScoreRow(Transform parent, string player, string basis, string round, string total, bool header = false, bool winner = false)
         {
             var row = new GameObject(header ? "ScoreHeader" : "ScoreRow", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             row.transform.SetParent(parent, false);
-            row.GetComponent<Image>().color = header ? GameTheme.Reward : GameTheme.Surface;
+            row.GetComponent<Image>().color = header || winner ? GameTheme.Reward : GameTheme.Surface;
             GameTheme.Rounded(row.GetComponent<Image>());
             row.GetComponent<LayoutElement>().preferredHeight = 54f;
             var layout = row.GetComponent<HorizontalLayoutGroup>();
