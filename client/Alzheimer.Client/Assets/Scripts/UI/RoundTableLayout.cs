@@ -155,6 +155,9 @@ namespace Alzheimer.Client.UI
             var text = go.GetComponent<Text>();
             GameTheme.StyleText(text, size >= 28 || name == "Label");
             text.fontSize = size; text.color = GameTheme.Card;
+            text.resizeTextForBestFit = true;
+            text.resizeTextMinSize = Mathf.Min(14, size);
+            text.resizeTextMaxSize = size;
             text.alignment = TextAnchor.MiddleCenter;
             text.raycastTarget = false;
             text.supportRichText = false;

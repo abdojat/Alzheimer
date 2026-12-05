@@ -22,6 +22,7 @@ namespace Alzheimer.Client.UI
 
         private void Apply()
         {
+            if (Screen.width <= 0 || Screen.height <= 0) return;
             _lastSafeArea = Screen.safeArea;
             var anchorMin = _lastSafeArea.position;
             var anchorMax = _lastSafeArea.position + _lastSafeArea.size;

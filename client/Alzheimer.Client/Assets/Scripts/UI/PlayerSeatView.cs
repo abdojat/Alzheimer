@@ -75,6 +75,7 @@ namespace Alzheimer.Client.UI
 
         public void Reconcile(int count, bool selectable, Action<CardView> selected)
         {
+            if (count < 0 || count > 216) throw new ArgumentOutOfRangeException(nameof(count));
             while (Cards.Count < count)
             {
                 var index = Cards.Count;

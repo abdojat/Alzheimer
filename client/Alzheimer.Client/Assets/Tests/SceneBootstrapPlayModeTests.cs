@@ -187,7 +187,7 @@ namespace Alzheimer.Client.Tests
             AssertSceneUi("MainMenu");
             AssertNetworkSubscriptionsBounded();
 
-            for (var i = 0; i < 6; i++)
+            for (var i = 0; i < 200; i++)
             {
                 SceneManager.LoadScene(i % 2 == 0 ? "GameTable" : "MainMenu");
                 yield return null;
@@ -379,7 +379,7 @@ namespace Alzheimer.Client.Tests
                 SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
                 var publicView = CreatePublicView(GamePhaseV1.AwaitingReactionResolution);
                 publicView.ReactionWindowId = 12;
-                publicView.ReactionDeadlineUtc = DateTimeOffset.UtcNow.AddSeconds(25);
+                publicView.ReactionDeadlineUtc = manager.ServerUtcNow.AddSeconds(25);
                 publicView.DiscardPile = new[]
                 {
                     new CardViewV1 { Rank = CardRankV1.Seven, Suit = CardSuitV1.Hearts }
@@ -414,7 +414,7 @@ namespace Alzheimer.Client.Tests
                 Assert.That(FindActionLabel(root.transform, "DONE - THROWING LOCKED"), Is.Not.Null);
 
                 publicView.ReactionDonePlayerIds = System.Array.Empty<string>();
-                publicView.ReactionDeadlineUtc = DateTimeOffset.UtcNow.AddSeconds(-1);
+                publicView.ReactionDeadlineUtc = manager.ServerUtcNow.AddSeconds(-1);
                 InvokePrivate(screen, "Update");
                 var closedButton = FindActionLabel(root.transform, "REACTION WINDOW CLOSED");
                 Assert.That(closedButton, Is.Not.Null);
@@ -449,7 +449,7 @@ namespace Alzheimer.Client.Tests
                         new CardSlotViewV1 { HandIndex = 1 }
                     },
                     PendingDrawnCard = new CardViewV1 { PhysicalCardId = "drawn" },
-                    AbilityDeadlineUtc = DateTimeOffset.UtcNow.AddSeconds(25)
+                    AbilityDeadlineUtc = manager.ServerUtcNow.AddSeconds(25)
                 };
                 SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), publicView);
                 SetPrivateProperty(manager, nameof(NetworkManager.PrivateGame), privateView);
@@ -486,7 +486,7 @@ namespace Alzheimer.Client.Tests
                 InvokePrivate(screen, "CancelSelection");
                 Assert.That(GetPrivateField<int>(screen, "_selectedHandIndex"), Is.EqualTo(-1));
 
-                privateView.AbilityDeadlineUtc = DateTimeOffset.UtcNow.AddSeconds(-1);
+                privateView.AbilityDeadlineUtc = manager.ServerUtcNow.AddSeconds(-1);
                 InvokePrivate(screen, "RenderActions", privateView);
                 var closedButton = FindActionLabel(root.transform, "ABILITY WINDOW CLOSED");
                 Assert.That(closedButton, Is.Not.Null);
@@ -821,12 +821,16 @@ namespace Alzheimer.Client.Tests
                 manager.Disconnect();
                 var publicUpdates = 0;
                 var privateUpdates = 0;
-                var newestPublic = new PublicGameViewV1 { Phase = GamePhaseV1.AwaitingPostResolutionDecision };
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                var newestPublic = CreatePublicView(GamePhaseV1.AwaitingPostResolutionDecision);
                 var stalePublic = new PublicGameViewV1 { Phase = GamePhaseV1.AwaitingDraw };
-                var newestPrivate = new PlayerGameViewV1 { Public = newestPublic };
+                var newestPrivate = new PlayerGameViewV1 { Public = newestPublic, OwnHand = new[] {
+                    new CardSlotViewV1 { HandIndex = 0 }, new CardSlotViewV1 { HandIndex = 1 } } };
                 var stalePrivate = new PlayerGameViewV1 { Public = stalePublic };
-                manager.PublicStateChanged += _ => publicUpdates++;
-                manager.PrivateStateChanged += _ => privateUpdates++;
+                void OnPublic(PublicGameViewV1 _) { publicUpdates++; }
+                void OnPrivate(PlayerGameViewV1 _) { privateUpdates++; }
+                manager.PublicStateChanged += OnPublic;
+                manager.PrivateStateChanged += OnPrivate;
                 var applyPublic = typeof(NetworkManager).GetMethod("ApplyPublicState", BindingFlags.Instance | BindingFlags.NonPublic);
                 var applyPrivate = typeof(NetworkManager).GetMethod("ApplyPrivateState", BindingFlags.Instance | BindingFlags.NonPublic);
 
@@ -840,9 +844,12 @@ namespace Alzheimer.Client.Tests
                 Assert.That(privateUpdates, Is.EqualTo(1));
                 Assert.That(manager.PublicGame, Is.SameAs(newestPublic));
                 Assert.That(manager.PrivateGame, Is.SameAs(newestPrivate));
+                manager.PublicStateChanged -= OnPublic;
+                manager.PrivateStateChanged -= OnPrivate;
             }
             finally
             {
+                manager.Disconnect();
                 if (created)
                     UnityEngine.Object.DestroyImmediate(manager.gameObject);
             }
@@ -930,7 +937,7 @@ namespace Alzheimer.Client.Tests
                 var card = ((List<CardView>)cardsField.GetValue(screen))[0];
                 Assert.That(card.IsRevealed, Is.True);
 
-                revealDeadlineField.SetValue(screen, System.DateTimeOffset.UtcNow.AddSeconds(-1));
+                revealDeadlineField.SetValue(screen, (NetworkManager.Instance?.ServerUtcNow ?? DateTimeOffset.UtcNow).AddSeconds(-1));
                 update.Invoke(screen, null);
 
                 Assert.That(card.IsRevealed, Is.False);
@@ -1057,6 +1064,9 @@ namespace Alzheimer.Client.Tests
         public IEnumerator UnitySignalRClientConnectsAndCreatesRoomAgainstConfiguredServer()
         {
             var serverUrl = Environment.GetEnvironmentVariable("ALZHEIMER_TEST_SERVER_URL");
+            var commandLine = Environment.GetCommandLineArgs();
+            var urlIndex = Array.IndexOf(commandLine, "-testServerUrl");
+            if (urlIndex >= 0 && urlIndex + 1 < commandLine.Length) serverUrl = commandLine[urlIndex + 1];
             if (string.IsNullOrWhiteSpace(serverUrl))
                 Assert.Ignore("Set ALZHEIMER_TEST_SERVER_URL to run the live Unity-to-server check.");
 
@@ -1144,7 +1154,7 @@ namespace Alzheimer.Client.Tests
                 InvokePrivate(screen, "HandlePrivateState", view);
                 Assert.That(GetPrivateField<DateTimeOffset>(screen, "_drawnRevealUntilUtc"), Is.EqualTo(deadline),
                     "Repeated snapshots must not extend the private reveal.");
-                SetPrivateField(screen, "_drawnRevealUntilUtc", DateTimeOffset.UtcNow.AddSeconds(-1));
+                SetPrivateField(screen, "_drawnRevealUntilUtc", manager.ServerUtcNow.AddSeconds(-1));
                 InvokePrivate(screen, "Update");
                 Assert.That(corner.text, Is.Empty);
                 InvokePrivate(screen, "HandlePrivateState", view);
@@ -1343,6 +1353,480 @@ namespace Alzheimer.Client.Tests
             }
         }
 
+        [Test]
+        public void SerializedRoomClosedTraversesFrameAndQueuedDispatch()
+        {
+            var manager = GetNetworkManager(out var created);
+            try
+            {
+                manager.Disconnect();
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                SetPrivateProperty(manager, nameof(NetworkManager.Lobby), new LobbySnapshotV1 { Code = "123456" });
+                var view = CreatePublicView(GamePhaseV1.FinalPhase);
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), view);
+                SetPrivateProperty(manager, nameof(NetworkManager.PrivateGame), new PlayerGameViewV1 { Public = view });
+                DispatchFrame(manager, "{\"type\":1,\"target\":\"RoomClosed\",\"arguments\":[]}");
+                Assert.That(manager.Lobby, Is.Null);
+                Assert.That(manager.PrivateGame, Is.Null);
+                Assert.That(manager.PublicGame, Is.Null);
+                Assert.That(manager.HasCoherentState, Is.False);
+            }
+            finally { manager.Disconnect(); if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject); }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ProjectionArrivalOrdersConvergeAndStaleUpdatesCannotRestoreActions(bool privateFirst)
+        {
+            var manager = GetNetworkManager(out var created);
+            try
+            {
+                manager.Disconnect();
+                SetPrivateField(manager, "_connected", 1);
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                SetPrivateProperty(manager, nameof(NetworkManager.Lobby), new LobbySnapshotV1 { Code = "123456" });
+                var view = CreatePublicView(GamePhaseV1.FinalPhase);
+                var own = new PlayerGameViewV1 { Public = view, OwnHand = new[] {
+                    new CardSlotViewV1 { HandIndex = 0 }, new CardSlotViewV1 { HandIndex = 1 } } };
+                var pub = new { type = 1, target = "GameStateUpdatedV1", arguments = new object[] {
+                    new GamePublicUpdateV1 { ProtocolVersion = 1, Sequence = 12, View = view } } };
+                var priv = new { type = 1, target = "GamePrivateStateUpdatedV1", arguments = new object[] {
+                    new GamePrivateUpdateV1 { ProtocolVersion = 1, Sequence = 12, View = own } } };
+                DispatchFrame(manager, JsonConvert.SerializeObject(privateFirst ? (object)priv : pub));
+                Assert.That(manager.HasCoherentState, Is.EqualTo(privateFirst));
+                DispatchFrame(manager, JsonConvert.SerializeObject(privateFirst ? (object)pub : priv));
+                Assert.That(manager.HasCoherentState, Is.True);
+                DispatchFrame(manager, JsonConvert.SerializeObject(new { type = 1, target = "GameStateUpdatedV1",
+                    arguments = new object[] { new GamePublicUpdateV1 { ProtocolVersion = 1, Sequence = 13, View = view } } }));
+                Assert.That(manager.HasCoherentState, Is.False);
+                DispatchFrame(manager, JsonConvert.SerializeObject(priv));
+                Assert.That(manager.PublicSequence, Is.EqualTo(13));
+                Assert.That(manager.HasCoherentState, Is.False);
+            }
+            finally { manager.Disconnect(); if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject); }
+        }
+
+        [Test]
+        public void RejectionAppliesNewerSnapshotsButCannotUnlockAnotherCommand()
+        {
+            var manager = GetNetworkManager(out var created);
+            try
+            {
+                manager.Disconnect();
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                SetPrivateProperty(manager, nameof(NetworkManager.Lobby), new LobbySnapshotV1 { Code = "123456" });
+                var command = GameplayCommandV1.Create(GameplayActionV1.DrawCard);
+                SetPrivateField(manager, "_activeCommand", (Guid?)command.CommandId);
+                var view = CreatePublicView(GamePhaseV1.FinalPhase);
+                var own = new PlayerGameViewV1 { Public = view, OwnHand = new[] {
+                    new CardSlotViewV1 { HandIndex = 0 }, new CardSlotViewV1 { HandIndex = 1 } } };
+                var response = new GameCommandResponseV1 { ProtocolVersion = 1, CommandId = command.CommandId,
+                    Accepted = false, ErrorCode = "StaleAction", StateSequence = 20, PublicView = view, PrivateView = own };
+                InvokePrivate(manager, "ApplyCommandResponse", command, response, GetPrivateField<int>(manager, "_roomEpoch"));
+                Assert.That(manager.PublicSequence, Is.EqualTo(20));
+                Assert.That(manager.PrivateSequence, Is.EqualTo(20));
+                var newer = Guid.NewGuid();
+                SetPrivateField(manager, "_activeCommand", (Guid?)newer);
+                response.StateSequence = 99;
+                InvokePrivate(manager, "ApplyCommandResponse", command, response, GetPrivateField<int>(manager, "_roomEpoch"));
+                Assert.That(manager.PublicSequence, Is.EqualTo(20));
+                Assert.That(GetPrivateField<Guid?>(manager, "_activeCommand"), Is.EqualTo(newer));
+            }
+            finally { manager.Disconnect(); if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject); }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void IncorrectThrowRevealsOnlyItsOwnIndexAtMatchingSequence(bool privateFirst)
+        {
+            var manager = GetNetworkManager(out var created);
+            Action<int[]> handler = null;
+            try
+            {
+                manager.Disconnect(); SetPrivateField(manager, "_connected", 1);
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                SetPrivateProperty(manager, nameof(NetworkManager.Lobby), new LobbySnapshotV1 { Code = "123456" });
+                var view = CreatePublicView(GamePhaseV1.AwaitingReactionResolution);
+                var own = new PlayerGameViewV1 { Public = view, OwnHand = new[] {
+                    new CardSlotViewV1 { HandIndex = 0, KnownCard = new CardViewV1 { PhysicalCardId = "returned-card", Rank = CardRankV1.Ace } },
+                    new CardSlotViewV1 { HandIndex = 1 } } };
+                var count = 0; int[] revealed = null;
+                handler = indices => { count++; revealed = indices; };
+                manager.AuthorizedHandReveal += handler;
+                var pub = new GamePublicUpdateV1 { ProtocolVersion = 1, Sequence = 8, View = view,
+                    Events = new[] { new GameEventV1 { Type = GameEventTypeV1.IncorrectReactionThrow, PlayerId = "host", HandIndex = 0 },
+                        new GameEventV1 { Type = GameEventTypeV1.IncorrectReactionThrow, PlayerId = "guest", HandIndex = 1 } } };
+                if (privateFirst) InvokePrivate(manager, "ApplyPrivateState", 8L, own);
+                InvokePrivate(manager, "ApplyPublicTransition", pub);
+                if (!privateFirst) { Assert.That(count, Is.Zero); InvokePrivate(manager, "ApplyPrivateState", 8L, own); }
+                Assert.That(count, Is.EqualTo(1)); Assert.That(revealed, Is.EqualTo(new[] { 0 }));
+                InvokePrivate(manager, "ApplyPublicTransition", pub);
+                Assert.That(count, Is.EqualTo(1), "Duplicate events cannot extend reveal duration");
+            }
+            finally
+            {
+                if (handler != null) manager.AuthorizedHandReveal -= handler;
+                manager.Disconnect(); if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
+        [Test]
+        public void SuspensionRetiresMembershipAndOldGenerationCallbacks()
+        {
+            var manager = GetNetworkManager(out var created);
+            try
+            {
+                manager.Disconnect();
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                SetPrivateProperty(manager, nameof(NetworkManager.Lobby), new LobbySnapshotV1 { Code = "123456" });
+                var called = false;
+                InvokePrivate(manager, "RunOnMainThread", (Action)(() => called = true), GetPrivateField<int>(manager, "_generation"));
+                InvokePrivate(manager, "OnApplicationPause", true);
+                InvokePrivate(manager, "Update");
+                Assert.That(called, Is.False);
+                Assert.That(manager.Lobby, Is.Null); Assert.That(manager.LocalPlayerId, Is.Null);
+                Assert.That(manager.IsConnected, Is.False);
+            }
+            finally { manager.Disconnect(); if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject); }
+        }
+
+        [TestCase(-1)] [TestCase(217)]
+        public void UnboundedHandCountsAreRejectedBeforeRendering(int count)
+        {
+            var view = CreatePublicView(GamePhaseV1.AwaitingDraw); view.Players[0].HandCount = count;
+            var validate = typeof(NetworkManager).GetMethod("ValidatePublicView", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.Throws<TargetInvocationException>(() => validate.Invoke(null, new object[] { view }));
+        }
+
+        private static void DispatchFrame(NetworkManager manager, string json)
+        {
+            var handshake = new TaskCompletionSource<bool>(); handshake.SetResult(true);
+            var args = new object[] { json, handshake, GetPrivateField<int>(manager, "_generation"), null };
+            typeof(NetworkManager).GetMethod("ProcessFrame", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(manager, args);
+            InvokePrivate(manager, "Update");
+        }
+
+        [TestCase("null-player")] [TestCase("duplicate-player")] [TestCase("unknown-phase")]
+        [TestCase("unknown-rank")] [TestCase("unknown-suit")]
+        [TestCase("aggregate-count")] [TestCase("missing-card-id")] [TestCase("invalid-decks")]
+        public void MalformedProjectionsFailValidationBeforeUiAllocation(string failure)
+        {
+            var view = CreatePublicView(GamePhaseV1.FinalPhase);
+            if (failure == "aggregate-count") view.Players[0].HandCount = 50;
+            if (failure == "missing-card-id") view.DiscardPile = new[] { new CardViewV1 { Rank = CardRankV1.Ace } };
+            if (failure == "invalid-decks") view.DeckCount = 5;
+            if (failure == "null-player") view.Players[0] = null;
+            if (failure == "duplicate-player") view.Players[1].PlayerId = view.Players[0].PlayerId;
+            if (failure == "unknown-phase") view.Phase = (GamePhaseV1)999;
+            if (failure == "unknown-rank") view.DiscardPile = new[] { new CardViewV1 { Rank = (CardRankV1)999 } };
+            if (failure == "unknown-suit") view.DiscardPile = new[] { new CardViewV1 { Suit = (CardSuitV1)999 } };
+            var validate = typeof(NetworkManager).GetMethod("ValidatePublicView", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.Throws<TargetInvocationException>(() => validate.Invoke(null, new object[] { view }));
+        }
+
+        [Test]
+        public void ParserRejectsOversizedAndInvalidUtf8Frames()
+        {
+            var parser = new SignalRFrameParser();
+            Assert.Throws<InvalidOperationException>(() => parser.Append(new byte[1024 * 1024 + 1], 1024 * 1024 + 1));
+            parser.Reset();
+            Assert.Throws<DecoderFallbackException>(() => parser.Append(new byte[] { 0xff, 0x1e }, 2));
+            parser.Reset();
+            Assert.That(parser.Append(Encoding.UTF8.GetBytes("{}\u001e"), 3)[0], Is.EqualTo("{}"));
+        }
+
+        [TestCase("other-turn")] [TestCase("empty-pile")] [TestCase("pending")]
+        [TestCase("disconnected")] [TestCase("mismatch")] [TestCase("completed")]
+        [TestCase("no-room")]
+        public void FinalDrawPredicateRejectsUnavailableInput(string condition)
+        {
+            var manager = GetNetworkManager(out var created);
+            var root = new GameObject("DrawPredicate", typeof(RectTransform));
+            try
+            {
+                manager.Disconnect(); SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                var view = CreatePublicView(GamePhaseV1.FinalPhase);
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), view);
+                SetPrivateProperty(manager, nameof(NetworkManager.PrivateGame), new PlayerGameViewV1 { Public = view,
+                    OwnHand = new[] { new CardSlotViewV1 { HandIndex = 0 }, new CardSlotViewV1 { HandIndex = 1 } } });
+                var screen = root.AddComponent<GameTableScreen>(); screen.Initialize(root);
+                var predicate = typeof(GameTableScreen).GetMethod("CanDraw", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(predicate.Invoke(screen, null), Is.EqualTo(true));
+                if (condition == "other-turn") view.ActivePlayerId = "guest";
+                if (condition == "empty-pile") view.DrawPileCount = 0;
+                if (condition == "pending") SetPrivateField(screen, "_submissionPending", true);
+                if (condition == "disconnected") SetPrivateField(manager, "_connected", 0);
+                if (condition == "mismatch") SetPrivateProperty(manager, nameof(NetworkManager.PublicSequence), 2L);
+                if (condition == "completed") view.MatchCompleted = true;
+                if (condition == "no-room") SetPrivateProperty(manager, nameof(NetworkManager.Lobby), null);
+                Assert.That(predicate.Invoke(screen, null), Is.EqualTo(false));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); manager.Disconnect(); if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject); }
+        }
+
+        [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)] [TestCase(5)]
+        public void AllBroadcastPrivateResponseOrdersConvergeOnce(int permutation)
+        {
+            var manager = GetNetworkManager(out var created);
+            Action<GamePublicUpdateV1> motion = null; Action<Guid> accepted = null;
+            try
+            {
+                manager.Disconnect(); SetPrivateField(manager, "_connected", 1);
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                SetPrivateProperty(manager, nameof(NetworkManager.Lobby), new LobbySnapshotV1 { Code = "123456" });
+                var view = CreatePublicView(GamePhaseV1.FinalPhase);
+                var own = new PlayerGameViewV1 { Public = view, OwnHand = new[] {
+                    new CardSlotViewV1 { HandIndex = 0 }, new CardSlotViewV1 { HandIndex = 1 } } };
+                var command = GameplayCommandV1.Create(GameplayActionV1.DrawCard);
+                SetPrivateField(manager, "_activeCommand", (Guid?)command.CommandId);
+                var epoch = GetPrivateField<int>(manager, "_roomEpoch");
+                var response = new GameCommandResponseV1 { ProtocolVersion = 1, Accepted = true, CommandId = command.CommandId,
+                    StateSequence = 10, PublicView = view, PrivateView = own };
+                var update = new GamePublicUpdateV1 { ProtocolVersion = 1, Sequence = 10, View = view };
+                var motions = 0; var completions = 0;
+                motion = _ => motions++; accepted = _ => completions++;
+                manager.PublicTransitionReceived += motion; manager.CommandAccepted += accepted;
+                Action[] operations = {
+                    () => InvokePrivate(manager, "ApplyPublicTransition", update),
+                    () => InvokePrivate(manager, "ApplyPrivateState", 10L, own),
+                    () => InvokePrivate(manager, "ApplyCommandResponse", command, response, epoch) };
+                var orders = new[] { new[] { 0, 1, 2 }, new[] { 0, 2, 1 }, new[] { 1, 0, 2 },
+                    new[] { 1, 2, 0 }, new[] { 2, 0, 1 }, new[] { 2, 1, 0 } };
+                foreach (var operation in orders[permutation]) operations[operation]();
+                foreach (var operation in operations) operation();
+                Assert.That(manager.HasCoherentState, Is.True);
+                Assert.That(manager.PublicSequence, Is.EqualTo(10)); Assert.That(manager.PrivateSequence, Is.EqualTo(10));
+                Assert.That(motions, Is.EqualTo(1)); Assert.That(completions, Is.EqualTo(1));
+            }
+            finally
+            {
+                manager.PublicTransitionReceived -= motion; manager.CommandAccepted -= accepted;
+                manager.Disconnect(); if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
+        [TestCase(-6)] [TestCase(6)]
+        public void ReactionCountdownUsesServerAnchorWhenPhoneClockDiffers(int hours)
+        {
+            var manager = GetNetworkManager(out var created);
+            var root = new GameObject("ClockSkew", typeof(RectTransform));
+            var previousAnchor = GetPrivateField<DateTimeOffset>(manager, "_serverClockAnchor");
+            var previousTick = GetPrivateField<long>(manager, "_serverClockTick");
+            try
+            {
+                manager.Disconnect(); SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                SetPrivateField(manager, "_serverClockAnchor", DateTimeOffset.UtcNow.AddHours(hours));
+                SetPrivateField(manager, "_serverClockTick", System.Diagnostics.Stopwatch.GetTimestamp());
+                var view = CreatePublicView(GamePhaseV1.AwaitingReactionResolution);
+                view.ReactionWindowId = 1; view.ReactionDeadlineUtc = manager.ServerUtcNow.AddSeconds(30);
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), view);
+                SetPrivateProperty(manager, nameof(NetworkManager.PrivateGame), new PlayerGameViewV1 { Public = view,
+                    OwnHand = new[] { new CardSlotViewV1 { HandIndex = 0 }, new CardSlotViewV1 { HandIndex = 1 } } });
+                var screen = root.AddComponent<GameTableScreen>(); screen.Initialize(root); InvokePrivate(screen, "Update");
+                Assert.That(FindActionLabel(root.transform, "REACTION DONE"), Is.Not.Null);
+                Assert.That(GetPrivateField<Text>(screen, "_timer").text, Does.Contain("30s"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root); manager.Disconnect();
+                SetPrivateField(manager, "_serverClockAnchor", previousAnchor); SetPrivateField(manager, "_serverClockTick", previousTick);
+                if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
+        [Test]
+        public void MenuReenableKeepsSubscriptionsBoundedAndRejectedStartCanRetry()
+        {
+            var manager = GetNetworkManager(out var created);
+            var root = new GameObject("MenuLifecycle", typeof(RectTransform));
+            try
+            {
+                manager.Disconnect(); SetPrivateField(manager, "_connected", 1);
+                SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                SetPrivateProperty(manager, nameof(NetworkManager.Lobby), new LobbySnapshotV1 { Code = "123456", LocalPlayerId = "host",
+                    Players = new[] { new LobbyPlayerV1 { PlayerId = "host", IsHost = true }, new LobbyPlayerV1 { PlayerId = "guest" } } });
+                var menu = root.AddComponent<MainMenuScreen>(); menu.Initialize(root);
+                var children = root.transform.childCount; menu.Initialize(root);
+                Assert.That(root.transform.childCount, Is.EqualTo(children));
+                var field = typeof(NetworkManager).GetField("StatusChanged", BindingFlags.Instance | BindingFlags.NonPublic);
+                var listeners = ((Delegate)field.GetValue(manager)).GetInvocationList().Length;
+                for (var i = 0; i < 10; i++) { root.SetActive(false); root.SetActive(true); }
+                Assert.That(((Delegate)field.GetValue(manager)).GetInvocationList().Length, Is.EqualTo(listeners));
+                var start = GetPrivateField<Button>(menu, "_startButton"); start.interactable = false;
+                InvokePrivate(menu, "HandleRejected", "StartMatchRejected");
+                Assert.That(start.interactable, Is.True);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); manager.Disconnect(); if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject); }
+        }
+
+        [TestCase(false)] [TestCase(true)]
+        public void LatePeekAcknowledgmentRevealsOnlyUnchangedPhysicalCards(bool moved)
+        {
+            var manager = GetNetworkManager(out var created);
+            var root = new GameObject("LatePeek", typeof(RectTransform));
+            try
+            {
+                manager.Disconnect(); SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                var view = CreatePublicView(GamePhaseV1.AwaitingDraw);
+                var own = new PlayerGameViewV1 { Public = view, OwnHand = new[] {
+                    new CardSlotViewV1 { HandIndex = 0, KnownCard = new CardViewV1 { PhysicalCardId = moved ? "incoming" : "original", Rank = CardRankV1.Ace } },
+                    new CardSlotViewV1 { HandIndex = 1, KnownCard = new CardViewV1 { PhysicalCardId = "second", Rank = CardRankV1.Two } } } };
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), view);
+                SetPrivateProperty(manager, nameof(NetworkManager.PrivateGame), own);
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicSequence), 12L);
+                SetPrivateProperty(manager, nameof(NetworkManager.PrivateSequence), 12L);
+                var screen = root.AddComponent<GameTableScreen>(); screen.Initialize(root);
+                GetPrivateField<List<int>>(screen, "_selectedPeekIndices").AddRange(new[] { 0, 1 });
+                SetPrivateField(screen, "_initialRevealRequested", true);
+                var command = GameplayCommandV1.Create(GameplayActionV1.PeekInitialCards);
+                SetPrivateField(screen, "_pendingCommandId", (Guid?)command.CommandId);
+                SetPrivateField(screen, "_submissionPending", true);
+                SetPrivateField(manager, "_activeCommand", (Guid?)command.CommandId);
+                var old = new PlayerGameViewV1 { Public = view, OwnHand = new[] {
+                    new CardSlotViewV1 { HandIndex = 0, KnownCard = new CardViewV1 { PhysicalCardId = "original", Rank = CardRankV1.Ace } }, own.OwnHand[1] } };
+                InvokePrivate(manager, "ApplyCommandResponse", command, new GameCommandResponseV1 { ProtocolVersion = 1,
+                    CommandId = command.CommandId, Accepted = true, StateSequence = 11, PublicView = view, PrivateView = old }, GetPrivateField<int>(manager, "_roomEpoch"));
+                Assert.That(manager.PublicSequence, Is.EqualTo(12));
+                var cards = GetPrivateField<List<CardView>>(screen, "_cards");
+                Assert.That(cards[0].IsRevealed, Is.EqualTo(!moved));
+                Assert.That(cards[1].IsRevealed, Is.True);
+                Assert.That(GetPrivateField<bool>(screen, "_submissionPending"), Is.False);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); manager.Disconnect(); if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject); }
+        }
+
+        [UnityTest]
+        public IEnumerator InactiveUnawakenedManagersCannotReplacePersistentSingletons()
+        {
+            foreach (var existing in UnityEngine.Object.FindObjectsByType<NetworkManager>(FindObjectsInactive.Include)) UnityEngine.Object.DestroyImmediate(existing.gameObject);
+            foreach (var existing in UnityEngine.Object.FindObjectsByType<GameManager>(FindObjectsInactive.Include)) UnityEngine.Object.DestroyImmediate(existing.gameObject);
+            var game = new GameObject("InactiveGame"); game.SetActive(false); game.AddComponent<GameManager>();
+            var network = new GameObject("InactiveNetwork"); network.SetActive(false); network.AddComponent<NetworkManager>();
+            typeof(SceneBootstrap).GetMethod("EnsureManagers", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+            var primaryGame = GameManager.Instance; var primaryNetwork = NetworkManager.Instance;
+            Assert.That(primaryGame, Is.Not.Null); Assert.That(primaryNetwork, Is.Not.Null);
+            yield return null;
+            Assert.That(primaryGame.isActiveAndEnabled, Is.True); Assert.That(primaryNetwork.isActiveAndEnabled, Is.True);
+            Assert.That(UnityEngine.Object.FindObjectsByType<GameManager>(FindObjectsInactive.Include).Length, Is.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType<NetworkManager>(FindObjectsInactive.Include).Length, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AcknowledgmentDuringProjectionGapCannotRenderOlderHandPositions()
+        {
+            var manager = GetNetworkManager(out var created);
+            var root = new GameObject("ProjectionGapAck", typeof(RectTransform));
+            try
+            {
+                manager.Disconnect(); SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                var old = CreatePublicView(GamePhaseV1.AwaitingDraw);
+                var own = new PlayerGameViewV1 { Public = old, OwnHand = new[] { new CardSlotViewV1 { HandIndex = 0 }, new CardSlotViewV1 { HandIndex = 1 } } };
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), old); SetPrivateProperty(manager, nameof(NetworkManager.PrivateGame), own);
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicSequence), 12L); SetPrivateProperty(manager, nameof(NetworkManager.PrivateSequence), 12L);
+                var screen = root.AddComponent<GameTableScreen>(); screen.Initialize(root);
+                var newer = CreatePublicView(GamePhaseV1.AwaitingDraw); newer.Players[0].HandCount = 3;
+                InvokePrivate(manager, "ApplyPublicState", 13L, newer);
+                var command = GameplayCommandV1.Create(GameplayActionV1.DrawCard);
+                SetPrivateField(manager, "_activeCommand", (Guid?)command.CommandId);
+                SetPrivateField(screen, "_pendingCommandId", (Guid?)command.CommandId); SetPrivateField(screen, "_submissionPending", true);
+                InvokePrivate(manager, "ApplyCommandResponse", command, new GameCommandResponseV1 { ProtocolVersion = 1, Accepted = true,
+                    CommandId = command.CommandId, StateSequence = 12, PublicView = old, PrivateView = own }, GetPrivateField<int>(manager, "_roomEpoch"));
+                var table = GetPrivateField<RoundTableLayout>(screen, "_table");
+                Assert.That(table.Seats["host"].Cards.FindAll(c => c.gameObject.activeSelf).Count, Is.EqualTo(3));
+                Assert.That(manager.PublicSequence, Is.EqualTo(13)); Assert.That(manager.HasCoherentState, Is.False);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); manager.Disconnect(); if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject); }
+        }
+
+        [Test]
+        public void DiagnosticExportHasBoundedStructuredHistory()
+        {
+            var path = Path.Combine(Application.persistentDataPath, "android-diagnostics.jsonl");
+            var previous = File.Exists(path) ? File.ReadAllBytes(path) : null;
+            try
+            {
+                for (var i = 0; i < 300; i++) ClientDiagnostics.Record("probe", i == 299 ? new string('x', 8000) : i.ToString());
+                Assert.That(ClientDiagnostics.Export(), Is.EqualTo(path));
+                var lines = File.ReadAllLines(path);
+                Assert.That(lines.Length, Is.EqualTo(256));
+                Assert.That(JObject.Parse(lines[0]).Value<string>("kind"), Is.EqualTo("probe"));
+                Assert.That(JObject.Parse(lines[255]).Value<string>("metadata").Length, Is.EqualTo(4096));
+            }
+            finally { if (previous != null) File.WriteAllBytes(path, previous); else File.Delete(path); }
+        }
+
+        [UnityTest]
+        public IEnumerator ArabicMenuHeadingsGenerateVisibleGlyphs()
+        {
+            const string key = "Alzheimer.Language";
+            var had = PlayerPrefs.HasKey(key); var previous = PlayerPrefs.GetString(key);
+            var root = new GameObject("ArabicHeadingMetrics", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                PlayerPrefs.SetString(key, "ar");
+                root.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+                var scaler = root.AddComponent<CanvasScaler>();
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1920, 1080);
+                scaler.matchWidthOrHeight = .5f;
+                var menu = root.AddComponent<MainMenuScreen>(); menu.Initialize(root);
+                yield return null; yield return null; Canvas.ForceUpdateCanvases();
+                foreach (var name in new[] { "Title", "RoomHeading" })
+                {
+                    var label = root.transform.Find("Background/" + name).GetComponent<Text>();
+                    label.cachedTextGenerator.Populate(label.text, label.GetGenerationSettings(label.rectTransform.rect.size));
+                    Debug.Log("HeadingMetrics " + name + ";font=" + label.font.name + ";size=" + label.fontSize
+                        + ";height=" + label.rectTransform.rect.height + ";preferred=" + label.preferredHeight + ";vertices=" + label.cachedTextGenerator.vertexCount);
+                    Assert.That(label.cachedTextGenerator.vertexCount, Is.GreaterThan(4), name + " must render Arabic glyphs");
+                }
+                root.GetComponentInChildren<TableSettingsPanel>().Show();
+                yield return null; Canvas.ForceUpdateCanvases();
+                var volume = root.transform.Find("Background/LocalSettings/Volume").GetComponent<Text>();
+                volume.cachedTextGenerator.Populate(volume.text, volume.GetGenerationSettings(volume.rectTransform.rect.size));
+                Debug.Log("VolumeMetrics font=" + volume.font.name + ";rect=" + volume.rectTransform.rect.size + ";vertices=" + volume.cachedTextGenerator.vertexCount);
+                Assert.That(volume.cachedTextGenerator.vertexCount, Is.GreaterThan(4), "Volume label must fit its layout row");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                if (had) PlayerPrefs.SetString(key, previous); else PlayerPrefs.DeleteKey(key);
+            }
+        }
+
+        [TestCase(false)] [TestCase(true)]
+        public void LateIncorrectThrowAcknowledgmentRevealsOnlyCurrentPhysicalCard(bool moved)
+        {
+            var manager = GetNetworkManager(out var created);
+            var root = new GameObject("LateWrongThrow", typeof(RectTransform));
+            try
+            {
+                manager.Disconnect(); SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
+                var view = CreatePublicView(GamePhaseV1.AwaitingReactionResolution);
+                var own = new PlayerGameViewV1 { Public = view, OwnHand = new[] {
+                    new CardSlotViewV1 { HandIndex = 0, KnownCard = new CardViewV1 { PhysicalCardId = moved ? "incoming" : "returned", Rank = CardRankV1.Ace } },
+                    new CardSlotViewV1 { HandIndex = 1 } } };
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), view); SetPrivateProperty(manager, nameof(NetworkManager.PrivateGame), own);
+                SetPrivateProperty(manager, nameof(NetworkManager.PublicSequence), 13L); SetPrivateProperty(manager, nameof(NetworkManager.PrivateSequence), 13L);
+                var screen = root.AddComponent<GameTableScreen>(); screen.Initialize(root);
+                var command = GameplayCommandV1.CreateReactionThrow(0, 1);
+                SetPrivateField(screen, "_pendingCommandId", (Guid?)command.CommandId); SetPrivateField(screen, "_submissionPending", true);
+                SetPrivateField(manager, "_activeCommand", (Guid?)command.CommandId);
+                var old = new PlayerGameViewV1 { Public = view, OwnHand = new[] {
+                    new CardSlotViewV1 { HandIndex = 0, KnownCard = new CardViewV1 { PhysicalCardId = "returned", Rank = CardRankV1.Ace } }, own.OwnHand[1] } };
+                InvokePrivate(manager, "ApplyCommandResponse", command, new GameCommandResponseV1 { ProtocolVersion = 1,
+                    CommandId = command.CommandId, Accepted = false, ErrorCode = "RankMismatch", StateSequence = 12, PublicView = view, PrivateView = old,
+                    Events = new[] { new GameEventV1 { Type = GameEventTypeV1.IncorrectReactionThrow, PlayerId = "host", HandIndex = 0 } } }, GetPrivateField<int>(manager, "_roomEpoch"));
+                Assert.That(manager.PrivateSequence, Is.EqualTo(13));
+                Assert.That(GetPrivateField<List<CardView>>(screen, "_cards")[0].IsRevealed, Is.EqualTo(!moved));
+                Assert.That(root.transform.Find("InformationPopup"), Is.Null, "The penalty must not cover the returned card with an error modal");
+                var until = GetPrivateField<DateTimeOffset>(screen, "_handRevealUntilUtc");
+                InvokePrivate(manager, "ApplyPrivateState", 14L, own);
+                Assert.That(GetPrivateField<List<CardView>>(screen, "_cards")[0].IsRevealed, Is.EqualTo(!moved));
+                Assert.That(GetPrivateField<DateTimeOffset>(screen, "_handRevealUntilUtc"), Is.EqualTo(until), "Unrelated updates neither consume nor extend the reveal");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); manager.Disconnect(); if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject); }
+        }
+
         private static NetworkManager GetNetworkManager(out bool created)
         {
             var manager = UnityEngine.Object.FindAnyObjectByType<NetworkManager>();
@@ -1357,6 +1841,7 @@ namespace Alzheimer.Client.Tests
             return new PublicGameViewV1
             {
                 Phase = phase,
+                DeckCount = 1,
                 HostPlayerId = "host",
                 ActivePlayerId = "host",
                 RoundNumber = 1,
@@ -1396,6 +1881,13 @@ namespace Alzheimer.Client.Tests
                 BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             Assert.That(property, Is.Not.Null, propertyName);
             property.GetSetMethod(true).Invoke(target, new[] { value });
+            if (target is NetworkManager manager && propertyName == nameof(NetworkManager.PrivateGame)
+                && value is PlayerGameViewV1 fixture && fixture.Public != null)
+            {
+                SetPrivateField(manager, "_connected", 1);
+                if (manager.Lobby == null) SetPrivateProperty(manager, nameof(NetworkManager.Lobby), new LobbySnapshotV1 { Code = "123456" });
+                if (manager.PublicGame == null) SetPrivateProperty(manager, nameof(NetworkManager.PublicGame), fixture.Public);
+            }
         }
 
         private static void SetPrivateField(object target, string fieldName, object value)

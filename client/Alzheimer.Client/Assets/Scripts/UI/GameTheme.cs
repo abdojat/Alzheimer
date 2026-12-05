@@ -28,7 +28,7 @@ namespace Alzheimer.Client.UI
         public static Font SymbolFont => Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         public static Font FontFor(string value, bool display = false)
         {
-            foreach (var c in value ?? "") if (c >= '\u0600' && c <= '\u06ff') return ArabicFont;
+                foreach (var c in value ?? "") if (c >= '\u0600' && c <= '\u06ff') return ArabicFont ?? BodyFont ?? SymbolFont;
             return display ? DisplayFont : BodyFont;
         }
         public static void StyleText(Text text, bool display = false)

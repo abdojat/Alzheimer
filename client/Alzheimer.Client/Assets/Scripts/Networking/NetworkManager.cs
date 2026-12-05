@@ -13,6 +13,9 @@ using UnityEngine;
 
 namespace Alzheimer.Client.Networking
 {
+    public enum ConnectionState { Disconnected, Connecting, Negotiating, Handshaking, Connected, Recovering, Disconnecting, Failed }
+    public enum LobbyOperation { Idle, Creating, Joining, Starting, Leaving }
+
     public sealed class NetworkManager : MonoBehaviour, INetworkService
     {
         private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
@@ -24,6 +27,28 @@ namespace Alzheimer.Client.Networking
         public bool IsConnecting => Volatile.Read(ref _connecting) != 0;
         public bool IsConnected => Volatile.Read(ref _connected) != 0;
         public event Action<string> StatusChanged;
+        public event Action<ConnectionState> ConnectionStateChanged;
+        public event Action<Guid, string> CommandFailed;
+        public event Action<int[]> AuthorizedHandReveal;
+        private long _revealSequence;
+        private long _revealedSequence;
+        private GameEventV1[] _revealEvents;
+        public ConnectionState State { get; private set; }
+        public LobbyOperation Operation { get; private set; }
+        public bool HasCoherentState => IsConnected && Lobby != null && !string.IsNullOrEmpty(LocalPlayerId)
+            && PublicGame != null && PrivateGame != null && PublicSequence == PrivateSequence
+            && ReferenceEquals(PublicGame, PrivateGame.Public);
+        private Guid? _activeCommand;
+        private float _inconsistentSince;
+        private bool _destroyed;
+        private GamePublicUpdateV1 _earlyPublic;
+        private GamePrivateUpdateV1 _earlyPrivate;
+        private void SetConnectionState(ConnectionState state)
+        {
+            State = state;
+            ClientDiagnostics.Record("connection", state + ";generation=" + _generation);
+            Notify(ConnectionStateChanged, state);
+        }
         public event Action<LobbySnapshotV1> LobbyChanged;
         public event Action<PublicGameViewV1> PublicStateChanged;
         public event Action<GamePublicUpdateV1> PublicTransitionReceived;
@@ -41,6 +66,26 @@ namespace Alzheimer.Client.Networking
         public string LocalPlayerId { get; private set; }
         public long PublicSequence { get; private set; }
         public long PrivateSequence { get; private set; }
+        public long? LastCommandSequence { get; private set; }
+        private PlayerGameViewV1 _acknowledgedView;
+        private GameEventV1[] _acknowledgedEvents;
+        public bool LastCommandWasIncorrectThrow => Array.Exists(_acknowledgedEvents ?? Array.Empty<GameEventV1>(),
+            e => e != null && e.PlayerId == LocalPlayerId && e.Type == GameEventTypeV1.IncorrectReactionThrow);
+        public bool IsAcknowledgedCardCurrent(int index)
+        {
+            if (_acknowledgedView?.Public?.RoundNumber != PrivateGame?.Public?.RoundNumber
+                || index < 0 || index >= (_acknowledgedView?.OwnHand?.Length ?? 0)
+                || index >= (PrivateGame?.OwnHand?.Length ?? 0)) return false;
+            var acknowledged = _acknowledgedView.OwnHand[index]?.KnownCard;
+            var current = PrivateGame.OwnHand[index]?.KnownCard;
+            return acknowledged != null && current != null
+                && !string.IsNullOrEmpty(current.PhysicalCardId)
+                && current.PhysicalCardId == acknowledged.PhysicalCardId;
+        }
+        private DateTimeOffset _serverClockAnchor = DateTimeOffset.UtcNow;
+        private long _serverClockTick = System.Diagnostics.Stopwatch.GetTimestamp();
+        public DateTimeOffset ServerUtcNow => _serverClockAnchor + TimeSpan.FromSeconds(
+            (System.Diagnostics.Stopwatch.GetTimestamp() - _serverClockTick) / (double)System.Diagnostics.Stopwatch.Frequency);
 
         private readonly ConcurrentQueue<Action> _mainThreadActions = new ConcurrentQueue<Action>();
         private readonly object _pendingSync = new object();
@@ -55,6 +100,8 @@ namespace Alzheimer.Client.Networking
         private int _connecting;
         private long _invocationNumber;
         private int _generation;
+        private int _queuedActions;
+        private int _queueOverflow;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
@@ -71,13 +118,20 @@ namespace Alzheimer.Client.Networking
             }
 
             Instance = this;
+            ClientDiagnostics.Install();
             DontDestroyOnLoad(gameObject);
         }
 
         private void Update()
         {
-            while (_mainThreadActions.TryDequeue(out var action))
+            if (Interlocked.Exchange(ref _queueOverflow, 0) != 0)
             {
+                ClientDiagnostics.Record("queue-overflow", "session-retired");
+                Disconnect();
+            }
+            for (var processed = 0; processed < 128 && _mainThreadActions.TryDequeue(out var action); processed++)
+            {
+                Interlocked.Decrement(ref _queuedActions);
                 try
                 {
                     action();
@@ -85,12 +139,25 @@ namespace Alzheimer.Client.Networking
                 catch (Exception exception)
                 {
                     Debug.LogException(exception);
+                    if (exception is InvalidOperationException || exception is JsonException) Disconnect();
                 }
             }
         }
 
+        private void LateUpdate()
+        {
+            if (PublicGame == null || HasCoherentState) { _inconsistentSince = 0; return; }
+            if (_inconsistentSince == 0) _inconsistentSince = Time.realtimeSinceStartup;
+            // The MVP has no snapshot/reconnect endpoint. An unknown outcome must never be retried.
+            if (Time.realtimeSinceStartup - _inconsistentSince > 15) Disconnect();
+        }
+
+        private void OnApplicationPause(bool paused) { if (paused) Disconnect(); }
+        private void OnApplicationQuit() { Disconnect(); }
+
         private void OnDestroy()
         {
+            _destroyed = true;
             if (Instance == this)
                 Instance = null;
 
@@ -102,23 +169,24 @@ namespace Alzheimer.Client.Networking
         {
             if (string.IsNullOrWhiteSpace(serverUrl))
             {
-                RunOnMainThread(() => StatusChanged?.Invoke("Server URL is unavailable."));
+                RunOnMainThread(() => ReportStatus("Server URL is unavailable."));
                 return;
             }
 
             if (IsConnected)
             {
-                RunOnMainThread(() => StatusChanged?.Invoke("Already connected."));
+                RunOnMainThread(() => ReportStatus("Already connected."));
                 return;
             }
 
             if (Interlocked.CompareExchange(ref _connecting, 1, 0) != 0)
             {
-                RunOnMainThread(() => StatusChanged?.Invoke("Connection is already in progress."));
+                RunOnMainThread(() => ReportStatus("Connection is already in progress."));
                 return;
             }
 
             ClearSessionState();
+            SetConnectionState(ConnectionState.Connecting);
             _ = ConnectAsync(serverUrl.Trim());
         }
 
@@ -126,6 +194,7 @@ namespace Alzheimer.Client.Networking
         {
             var generation = Interlocked.Increment(ref _generation);
             var cancellation = new CancellationTokenSource();
+            var connectionToken = cancellation.Token;
             var http = new HttpClient { Timeout = RequestTimeout };
             var socket = new ClientWebSocket();
             var handshake = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -137,7 +206,7 @@ namespace Alzheimer.Client.Networking
                     cancellation.Dispose();
                     http.Dispose();
                     socket.Dispose();
-                    Interlocked.Exchange(ref _connecting, 0);
+                    if (generation == Volatile.Read(ref _generation)) Interlocked.Exchange(ref _connecting, 0);
                     return;
                 }
 
@@ -148,13 +217,20 @@ namespace Alzheimer.Client.Networking
 
             try
             {
+                RunOnMainThread(() => SetConnectionState(ConnectionState.Negotiating), generation);
                 var hubUrl = GetHubUrl(serverUrl);
                 var negotiateUrl = hubUrl + "/negotiate?negotiateVersion=1";
                 using (var negotiateRequest = new HttpRequestMessage(HttpMethod.Post, negotiateUrl))
                 {
                     negotiateRequest.Content = new StringContent("{}", Encoding.UTF8, "application/json");
-                    using (var response = await http.SendAsync(negotiateRequest, cancellation.Token).ConfigureAwait(false))
+                    using (var response = await http.SendAsync(negotiateRequest, connectionToken).ConfigureAwait(false))
                     {
+                        if (response.Headers.Date.HasValue)
+                        {
+                            var serverTime = response.Headers.Date.Value;
+                            var tick = System.Diagnostics.Stopwatch.GetTimestamp();
+                            RunOnMainThread(() => { _serverClockAnchor = serverTime; _serverClockTick = tick; }, generation);
+                        }
                         var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                         if (!response.IsSuccessStatusCode)
                             throw new InvalidOperationException("Server negotiate failed (" + (int)response.StatusCode + ").");
@@ -163,15 +239,19 @@ namespace Alzheimer.Client.Networking
                         if (negotiate == null || string.IsNullOrWhiteSpace(negotiate.ConnectionToken))
                             throw new InvalidOperationException("Server returned an invalid negotiate response.");
 
-                        await socket.ConnectAsync(
-                            GetWebSocketUri(hubUrl, negotiate.ConnectionToken, negotiate.AccessToken),
-                            cancellation.Token).ConfigureAwait(false);
+                        using (var connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(connectionToken))
+                        {
+                            connectTimeout.CancelAfter(TimeSpan.FromSeconds(30));
+                            await socket.ConnectAsync(GetWebSocketUri(hubUrl, negotiate.ConnectionToken, negotiate.AccessToken),
+                                connectTimeout.Token).ConfigureAwait(false);
+                        }
+                        RunOnMainThread(() => SetConnectionState(ConnectionState.Handshaking), generation);
 
-                        _ = ReceiveAsync(socket, cancellation.Token, generation, handshake);
-                        await SendFrameAsync(socket, "{\"protocol\":\"json\",\"version\":1}\u001e", cancellation.Token)
+                        _ = ReceiveAsync(socket, connectionToken, generation, handshake);
+                        await SendFrameAsync(socket, "{\"protocol\":\"json\",\"version\":1}\u001e", connectionToken)
                             .ConfigureAwait(false);
 
-                        using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token))
+                        using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(connectionToken))
                         {
                             timeout.CancelAfter(RequestTimeout);
                             await WaitForTaskAsync(handshake.Task, timeout.Token).ConfigureAwait(false);
@@ -190,23 +270,24 @@ namespace Alzheimer.Client.Networking
 
                 RunOnMainThread(() =>
                 {
-                    StatusChanged?.Invoke("Connected to server.");
+                    SetConnectionState(ConnectionState.Connected);
+                    ReportStatus("Connected to server.");
                 }, generation);
-                _ = SendPingLoopAsync(socket, cancellation.Token, generation);
+                _ = SendPingLoopAsync(socket, connectionToken, generation);
             }
             catch (OperationCanceledException)
             {
                 if (CleanupConnection(generation))
-                    RunOnMainThread(() => StatusChanged?.Invoke("Connection cancelled."), generation);
+                    RunOnMainThread(() => { SetConnectionState(ConnectionState.Failed); ReportStatus("Connection cancelled."); }, generation);
             }
             catch (Exception exception)
             {
                 if (CleanupConnection(generation))
-                    RunOnMainThread(() => StatusChanged?.Invoke("Connection failed: " + exception.Message), generation);
+                    RunOnMainThread(() => { SetConnectionState(ConnectionState.Failed); ReportStatus("Connection failed: " + exception.Message); }, generation);
             }
             finally
             {
-                Interlocked.Exchange(ref _connecting, 0);
+                if (generation == Volatile.Read(ref _generation)) Interlocked.Exchange(ref _connecting, 0);
             }
         }
 
@@ -246,9 +327,12 @@ namespace Alzheimer.Client.Networking
         public void Disconnect()
         {
             Interlocked.Increment(ref _generation);
+            SetConnectionState(ConnectionState.Disconnecting);
             DisconnectSocket();
-            ClearSessionState();
-            RunOnMainThread(() => StatusChanged?.Invoke("Disconnected."));
+            Interlocked.Exchange(ref _connecting, 0);
+            HandleServerRoomClosed();
+            SetConnectionState(ConnectionState.Disconnected);
+            RunOnMainThread(() => ReportStatus("Disconnected."));
         }
 
         private void DisconnectSocket()
@@ -264,14 +348,13 @@ namespace Alzheimer.Client.Networking
                 _socket = null;
                 _cancellation = null;
                 _http = null;
+                Volatile.Write(ref _connected, 0);
+                FailPending();
             }
-
-            Volatile.Write(ref _connected, 0);
             cancellation?.Cancel();
             socket?.Dispose();
             http?.Dispose();
             cancellation?.Dispose();
-            FailPending();
         }
 
         private bool CleanupConnection(int generation)
@@ -293,20 +376,29 @@ namespace Alzheimer.Client.Networking
                 _socket = null;
                 _cancellation = null;
                 _http = null;
+                Volatile.Write(ref _connected, 0);
+                FailPending();
             }
-
-            Volatile.Write(ref _connected, 0);
             cancellation?.Cancel();
             socket?.Dispose();
             http?.Dispose();
             cancellation?.Dispose();
-            FailPending();
             return true;
         }
 
         private void ClearSessionState()
         {
             _roomEpoch++;
+            ClientDiagnostics.Record("session", "generation=" + _generation + ";epoch=" + _roomEpoch);
+            Operation = LobbyOperation.Idle;
+            _activeCommand = null;
+            LastCommandSequence = null;
+            _acknowledgedView = null;
+            _acknowledgedEvents = null;
+            _revealSequence = 0; _revealedSequence = 0; _revealEvents = null;
+            _inconsistentSince = 0;
+            _earlyPublic = null;
+            _earlyPrivate = null;
             if (Lobby != null) _retiredRoomCode = Lobby.Code;
             Lobby = null;
             PublicGame = null;
@@ -319,22 +411,41 @@ namespace Alzheimer.Client.Networking
 
         public void CreateRoom(string playerName, int deckCount, int maxPlayers)
         {
+            if (!BeginLobbyOperation(LobbyOperation.Creating)) return;
             _ = InvokeLobbyAsync("CreateRoom", new object[] { deckCount, maxPlayers, playerName });
         }
 
         public void JoinRoom(string code, string playerName)
         {
-            _ = InvokeLobbyAsync("JoinRoom", new object[] { code.Trim().ToUpperInvariant(), playerName });
+            if (!BeginLobbyOperation(LobbyOperation.Joining)) return;
+            _ = InvokeLobbyAsync("JoinRoom", new object[] { (code ?? "").Trim().ToUpperInvariant(), playerName });
         }
 
         public void LeaveRoom()
         {
+            if (Operation == LobbyOperation.Leaving) return;
+            // Retire local state immediately so delayed callbacks cannot revive a departed match.
+            ClearSessionState();
+            Notify(LobbyChanged, (LobbySnapshotV1)null);
+            Notify(RoomClosed);
+            Operation = LobbyOperation.Leaving;
             _ = InvokeVoidAsync("LeaveRoom", Array.Empty<object>());
+        }
+
+        private bool BeginLobbyOperation(LobbyOperation operation)
+        {
+            if (!IsConnected || Operation != LobbyOperation.Idle ||
+                (Lobby != null && operation != LobbyOperation.Starting) ||
+                (operation == LobbyOperation.Starting && Lobby == null))
+            { ReportRejection("Connection or room operation unavailable."); return false; }
+            Operation = operation;
+            return true;
         }
 
         private async Task InvokeLobbyAsync(string target, object[] arguments)
         {
             var generation = Volatile.Read(ref _generation);
+            var epoch = _roomEpoch;
             try
             {
                 var lobby = await InvokeAsync<LobbySnapshotV1>(target, arguments).ConfigureAwait(false);
@@ -343,15 +454,21 @@ namespace Alzheimer.Client.Networking
 
                 RunOnMainThread(() =>
                 {
+                    if (epoch != _roomEpoch) return;
+                    Operation = LobbyOperation.Idle;
                     _retiredRoomCode = null;
                     Lobby = lobby;
                     LocalPlayerId = lobby.LocalPlayerId;
-                    LobbyChanged?.Invoke(lobby);
+                    Notify(LobbyChanged, lobby);
+                    var earlyPublic = _earlyPublic; var earlyPrivate = _earlyPrivate;
+                    _earlyPublic = null; _earlyPrivate = null;
+                    if (earlyPublic != null && BelongsToLocalRoom(earlyPublic.View)) ApplyPublicTransition(earlyPublic);
+                    if (earlyPrivate != null && BelongsToLocalRoom(earlyPrivate.View.Public)) ApplyPrivateState(earlyPrivate.Sequence, earlyPrivate.View);
                 }, generation);
             }
             catch (Exception exception)
             {
-                RunOnMainThread(() => CommandRejected?.Invoke(GetErrorMessage(exception)), generation);
+                RunOnMainThread(() => { if (epoch != _roomEpoch) return; Disconnect(); ReportRejection(GetErrorMessage(exception)); }, generation);
             }
         }
 
@@ -367,18 +484,19 @@ namespace Alzheimer.Client.Networking
                     {
                         if (Lobby != null && Lobby.Code != leavingRoomCode) return;
                         ClearSessionState();
-                        LobbyChanged?.Invoke(null);
-                        StatusChanged?.Invoke("Left room. Create or join another table.");
+                        Notify(LobbyChanged, (LobbySnapshotV1)null);
+                        ReportStatus("Left room. Create or join another table.");
                     }, generation);
             }
             catch (Exception exception)
             {
-                RunOnMainThread(() => CommandRejected?.Invoke(GetErrorMessage(exception)), generation);
+                RunOnMainThread(() => { Disconnect(); ReportRejection(GetErrorMessage(exception)); }, generation);
             }
         }
 
         public void StartMatch()
         {
+            if (!BeginLobbyOperation(LobbyOperation.Starting)) return;
             _ = InvokeStartMatchAsync();
         }
 
@@ -396,9 +514,10 @@ namespace Alzheimer.Client.Networking
                 RunOnMainThread(() =>
                 {
                     if (roomEpoch != _roomEpoch) return;
+                    Operation = LobbyOperation.Idle;
                     if (!response.Accepted)
                     {
-                        CommandRejected?.Invoke(response.ErrorCode ?? "StartMatchRejected");
+                        ReportRejection(response.ErrorCode ?? "StartMatchRejected");
                         return;
                     }
                     if (response.PublicView != null)
@@ -409,7 +528,7 @@ namespace Alzheimer.Client.Networking
             }
             catch (Exception exception)
             {
-                RunOnMainThread(() => CommandRejected?.Invoke(GetErrorMessage(exception)), generation);
+                RunOnMainThread(() => { if (roomEpoch != _roomEpoch) return; Disconnect(); ReportRejection(GetErrorMessage(exception)); }, generation);
             }
         }
 
@@ -417,10 +536,14 @@ namespace Alzheimer.Client.Networking
         {
             if (command == null)
             {
-                RunOnMainThread(() => CommandRejected?.Invoke("InvalidCommand"));
+                RunOnMainThread(() => ReportRejection("InvalidCommand"));
                 return;
             }
 
+            if (!HasCoherentState || _activeCommand.HasValue)
+            { Notify(CommandFailed, command.CommandId, "StateUnavailable"); return; }
+            _activeCommand = command.CommandId;
+            ClientDiagnostics.Record("command", command.CommandId + ";action=" + command.Action + ";public=" + PublicSequence + ";private=" + PrivateSequence);
             _ = InvokeCommandAsync(command);
         }
 
@@ -436,24 +559,53 @@ namespace Alzheimer.Client.Networking
                 if (response == null)
                     throw new InvalidOperationException("Server returned an empty command response.");
 
-                RunOnMainThread(() =>
-                {
-                    if (roomEpoch != _roomEpoch) return;
-                    if (!response.Accepted)
-                    {
-                        CommandRejected?.Invoke(response.ErrorCode ?? "CommandRejected");
-                        return;
-                    }
-                    if (response.PublicView != null)
-                        ApplyPublicState(response.StateSequence ?? PublicSequence, response.PublicView);
-                    if (response.PrivateView != null)
-                        ApplyPrivateState(response.StateSequence ?? PrivateSequence, response.PrivateView);
-                    CommandAccepted?.Invoke(command.CommandId);
-                }, generation);
+                RunOnMainThread(() => ApplyCommandResponse(command, response, roomEpoch), generation);
             }
             catch (Exception exception)
             {
-                RunOnMainThread(() => CommandRejected?.Invoke(GetErrorMessage(exception)), generation);
+                RunOnMainThread(() =>
+                {
+                    if (roomEpoch != _roomEpoch || _activeCommand != command.CommandId) return;
+                    ClientDiagnostics.Record("command-unknown", command.CommandId + ";exception=" + exception.GetType().Name);
+                    _activeCommand = null;
+                    // Timeout/send failure leaves the server outcome unknown; no automatic retry.
+                    Disconnect();
+                    Notify(CommandFailed, command.CommandId, GetErrorMessage(exception));
+                }, generation);
+            }
+        }
+
+        private void ApplyCommandResponse(GameplayCommandV1 command, GameCommandResponseV1 response, int epoch)
+        {
+            if (epoch != _roomEpoch || _activeCommand != command.CommandId) return;
+            if (response.ProtocolVersion != 1 || response.CommandId != command.CommandId)
+            { Disconnect(); return; }
+            _activeCommand = null;
+            LastCommandSequence = response.StateSequence;
+            _acknowledgedView = response.PrivateView != null && BelongsToLocalRoom(response.PrivateView.Public)
+                ? response.PrivateView : null;
+            _acknowledgedEvents = _acknowledgedView != null ? response.Events : null;
+            try
+            {
+                ClientDiagnostics.Record("response", command.CommandId + ";accepted=" + response.Accepted + ";sequence=" + response.StateSequence);
+                if (response.StateSequence.HasValue)
+                {
+                    if (response.PublicView != null && BelongsToLocalRoom(response.PublicView))
+                        ApplyPublicState(response.StateSequence.Value, response.PublicView);
+                    if (response.PrivateView != null && BelongsToLocalRoom(response.PrivateView.Public))
+                        ApplyPrivateState(response.StateSequence.Value, response.PrivateView);
+                    ObserveRevealEvents(response.StateSequence.Value, response.Events);
+                    TryAcknowledgedReactionReveal();
+                }
+            }
+            finally
+            {
+                if (response.Accepted) Notify(CommandAccepted, command.CommandId);
+                else
+                {
+                    Notify(CommandFailed, command.CommandId, response.ErrorCode ?? "CommandRejected");
+                    ReportRejection(response.ErrorCode ?? "CommandRejected");
+                }
             }
         }
 
@@ -511,6 +663,9 @@ namespace Alzheimer.Client.Networking
 
         private async Task SendFrameAsync(ClientWebSocket socket, string frame, CancellationToken cancellation)
         {
+            using var sendTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            sendTimeout.CancelAfter(RequestTimeout);
+            cancellation = sendTimeout.Token;
             var bytes = Encoding.UTF8.GetBytes(frame);
             await _sendGate.WaitAsync(cancellation).ConfigureAwait(false);
             try
@@ -528,6 +683,15 @@ namespace Alzheimer.Client.Networking
             {
                 _sendGate.Release();
             }
+        }
+
+        private async Task CloseOutputAsync(ClientWebSocket socket, string reason, CancellationToken token)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(3));
+            await _sendGate.WaitAsync(timeout.Token).ConfigureAwait(false);
+            try { await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Closing", timeout.Token).ConfigureAwait(false); }
+            finally { _sendGate.Release(); }
         }
 
         private async Task ReceiveAsync(
@@ -550,10 +714,7 @@ namespace Alzheimer.Client.Networking
                         if (!string.IsNullOrEmpty(received.CloseStatusDescription))
                             closeReason = received.CloseStatusDescription;
                         if (socket.State == WebSocketState.CloseReceived)
-                            await socket.CloseOutputAsync(
-                                received.CloseStatus ?? WebSocketCloseStatus.NormalClosure,
-                                closeReason,
-                                CancellationToken.None).ConfigureAwait(false);
+                            await CloseOutputAsync(socket, closeReason, cancellation).ConfigureAwait(false);
                         break;
                     }
                     if (received.MessageType != WebSocketMessageType.Text)
@@ -575,10 +736,7 @@ namespace Alzheimer.Client.Networking
                     if (closeReceived)
                     {
                         if (socket.State == WebSocketState.Open)
-                            await socket.CloseOutputAsync(
-                                WebSocketCloseStatus.NormalClosure,
-                                closeReason,
-                                CancellationToken.None).ConfigureAwait(false);
+                            await CloseOutputAsync(socket, closeReason, cancellation).ConfigureAwait(false);
                         break;
                     }
                 }
@@ -663,7 +821,9 @@ namespace Alzheimer.Client.Networking
             }
             catch (Exception exception)
             {
-                RunOnMainThread(() => StatusChanged?.Invoke("Protocol error: " + exception.Message), generation);
+                RunOnMainThread(() => ReportStatus("Protocol error: " + exception.Message), generation);
+                closeReason = "Invalid server protocol message.";
+                return false;
             }
 
             return true;
@@ -694,8 +854,16 @@ namespace Alzheimer.Client.Networking
         {
             var target = message.Value<string>("target");
             var arguments = message["arguments"] as JArray;
-            if (string.IsNullOrEmpty(target) || arguments == null || arguments.Count == 0)
+            if (string.IsNullOrEmpty(target)) return;
+            if (target == "RoomClosed")
+            {
+                RunOnMainThread(HandleServerRoomClosed, generation);
                 return;
+            }
+            if (target != "RoomUpdated" && target != "MatchStartedV1" && target != "GameStateUpdatedV1"
+                && target != "GamePrivateStateUpdatedV1") return;
+            if (arguments == null || arguments.Count != 1 || arguments[0].Type == JTokenType.Null)
+                throw new InvalidOperationException("Invalid event arguments: " + target);
 
             if (target == "RoomUpdated")
             {
@@ -705,11 +873,11 @@ namespace Alzheimer.Client.Networking
 
                 RunOnMainThread(() =>
                 {
-                    if (lobby.Code == _retiredRoomCode) return;
+                    if (Lobby == null || lobby.Code != Lobby.Code || string.IsNullOrEmpty(LocalPlayerId)) return;
                     if (!string.IsNullOrEmpty(LocalPlayerId))
                         lobby.LocalPlayerId = LocalPlayerId;
                     Lobby = lobby;
-                    LobbyChanged?.Invoke(lobby);
+                    Notify(LobbyChanged, lobby);
                 }, generation);
             }
             else if (target == "RoomClosed")
@@ -719,20 +887,24 @@ namespace Alzheimer.Client.Networking
             else if (target == "MatchStartedV1" || target == "GameStateUpdatedV1")
             {
                 var update = arguments[0].ToObject<GamePublicUpdateV1>();
-                if (update == null || update.View == null)
+                if (update == null || update.ProtocolVersion != 1 || update.View == null)
                     throw new InvalidOperationException("Server sent an invalid public game update.");
                 RunOnMainThread(() =>
                 {
+                    if (Operation == LobbyOperation.Creating || Operation == LobbyOperation.Joining)
+                    { if (_earlyPublic == null || update.Sequence > _earlyPublic.Sequence) _earlyPublic = update; return; }
                     if (BelongsToLocalRoom(update.View)) ApplyPublicTransition(update);
                 }, generation);
             }
             else if (target == "GamePrivateStateUpdatedV1")
             {
                 var update = arguments[0].ToObject<GamePrivateUpdateV1>();
-                if (update == null || update.View == null)
+                if (update == null || update.ProtocolVersion != 1 || update.View == null)
                     throw new InvalidOperationException("Server sent an invalid private game update.");
                 RunOnMainThread(() =>
                 {
+                    if (Operation == LobbyOperation.Creating || Operation == LobbyOperation.Joining)
+                    { if (_earlyPrivate == null || update.Sequence > _earlyPrivate.Sequence) _earlyPrivate = update; return; }
                     if (BelongsToLocalRoom(update.View.Public)) ApplyPrivateState(update.Sequence, update.View);
                 }, generation);
             }
@@ -772,7 +944,9 @@ namespace Alzheimer.Client.Networking
 
             RunOnMainThread(() =>
             {
-                StatusChanged?.Invoke(reason);
+                HandleServerRoomClosed();
+                SetConnectionState(ConnectionState.Failed);
+                ReportStatus(reason);
             }, generation);
         }
 
@@ -793,14 +967,15 @@ namespace Alzheimer.Client.Networking
         private bool BelongsToLocalRoom(PublicGameViewV1 view)
         {
             return !string.IsNullOrEmpty(LocalPlayerId) && view?.Players != null
-                && Array.Exists(view.Players, player => player.PlayerId == LocalPlayerId);
+                && Array.Exists(view.Players, player => player != null && player.PlayerId == LocalPlayerId);
         }
 
         private void HandleServerRoomClosed()
         {
             ClearSessionState();
-            LobbyChanged?.Invoke(null);
-            RoomClosed?.Invoke();
+            FailPending();
+            Notify(LobbyChanged, (LobbySnapshotV1)null);
+            Notify(RoomClosed);
         }
 
         private void ApplyPublicTransition(GamePublicUpdateV1 update)
@@ -809,34 +984,166 @@ namespace Alzheimer.Client.Networking
             // A separate sequence gate delivers each motion once in either ordering.
             var obsolete = update.Sequence < PublicSequence;
             ApplyPublicState(update.Sequence, update.View);
+            ObserveRevealEvents(update.Sequence, update.Events);
             if (obsolete || update.Sequence <= _motionSequence) return;
             _motionSequence = update.Sequence;
-            PublicTransitionReceived?.Invoke(update);
+            Notify(PublicTransitionReceived, update);
         }
 
         private void ApplyPublicState(long sequence, PublicGameViewV1 view)
         {
             if (view == null || sequence <= PublicSequence)
                 return;
+            ValidatePublicView(view);
             PublicSequence = sequence;
             PublicGame = view;
-            PublicStateChanged?.Invoke(view);
+            ClientDiagnostics.Record("snapshot", "phase=" + view.Phase + ";public=" + PublicSequence + ";private=" + PrivateSequence + ";epoch=" + _roomEpoch);
+            Notify(PublicStateChanged, view);
         }
 
         private void ApplyPrivateState(long sequence, PlayerGameViewV1 view)
         {
-            if (view == null || sequence <= PrivateSequence)
+            if (view == null || sequence <= PrivateSequence || sequence < PublicSequence)
                 return;
+            ValidatePublicView(view.Public);
+            var local = Array.Find(view.Public.Players, p => p.PlayerId == LocalPlayerId);
+            if (local == null || view.OwnHand == null || view.OwnHand.Length != local.HandCount)
+                throw new InvalidOperationException("Invalid private hand projection.");
+            for (var i = 0; i < view.OwnHand.Length; i++)
+            {
+                if (view.OwnHand[i] == null || view.OwnHand[i].HandIndex != i)
+                    throw new InvalidOperationException("Invalid private hand slot.");
+                ValidateCard(view.OwnHand[i].KnownCard);
+            }
+            ValidateCard(view.PendingDrawnCard);
             PrivateSequence = sequence;
             PrivateGame = view;
-            PrivateStateChanged?.Invoke(view);
+            // A private projection contains a complete authoritative public projection.
+            // Publish both properties before notifying UI, in either arrival order.
+            if (sequence >= PublicSequence)
+            {
+                var changed = !ReferenceEquals(PublicGame, view.Public);
+                PublicSequence = sequence;
+                PublicGame = view.Public;
+                if (changed) Notify(PublicStateChanged, PublicGame);
+            }
+            ClientDiagnostics.Record("private-snapshot", "phase=" + view.Public.Phase + ";public=" + PublicSequence + ";private=" + PrivateSequence + ";epoch=" + _roomEpoch);
+            Notify(PrivateStateChanged, view);
+            TryAuthorizedReveal();
+            TryAcknowledgedReactionReveal();
+        }
+
+        private void TryAcknowledgedReactionReveal()
+        {
+            if (!HasCoherentState || !LastCommandSequence.HasValue || LastCommandSequence.Value <= _revealedSequence) return;
+            var indices = new List<int>();
+            foreach (var e in _acknowledgedEvents ?? Array.Empty<GameEventV1>())
+                if (e != null && e.PlayerId == LocalPlayerId && e.Type == GameEventTypeV1.IncorrectReactionThrow
+                    && e.HandIndex.HasValue && IsAcknowledgedCardCurrent(e.HandIndex.Value)) indices.Add(e.HandIndex.Value);
+            if (indices.Count == 0) return;
+            _revealedSequence = LastCommandSequence.Value;
+            Notify(AuthorizedHandReveal, indices.ToArray());
+        }
+
+        private void ObserveRevealEvents(long sequence, GameEventV1[] events)
+        {
+            if (events == null || sequence < PrivateSequence || sequence < _revealSequence) return;
+            _revealSequence = sequence; _revealEvents = events;
+            TryAuthorizedReveal();
+        }
+
+        private void TryAuthorizedReveal()
+        {
+            if (!HasCoherentState || _revealSequence != PrivateSequence || _revealSequence <= _revealedSequence) return;
+            var indices = new List<int>();
+            foreach (var ev in _revealEvents ?? Array.Empty<GameEventV1>())
+                if (ev != null && ev.PlayerId == LocalPlayerId && ev.Type == GameEventTypeV1.IncorrectReactionThrow
+                    && ev.HandIndex.HasValue && ev.HandIndex.Value >= 0 && ev.HandIndex.Value < PrivateGame.OwnHand.Length
+                    && PrivateGame.OwnHand[ev.HandIndex.Value].KnownCard != null)
+                    indices.Add(ev.HandIndex.Value);
+            if (indices.Count == 0) return;
+            _revealedSequence = _revealSequence;
+            Notify(AuthorizedHandReveal, indices.ToArray());
+        }
+
+        private static void Notify<T>(Action<T> handlers, T value)
+        {
+            if (handlers == null) return;
+            foreach (Action<T> handler in handlers.GetInvocationList())
+            {
+                try { handler(value); }
+                catch (Exception exception) { Debug.LogException(exception); }
+            }
+        }
+
+        private void ReportStatus(string value) => Notify(StatusChanged, value);
+        private void ReportRejection(string value) => Notify(CommandRejected, value);
+        private static void Notify(Action handlers)
+        {
+            if (handlers == null) return;
+            foreach (Action handler in handlers.GetInvocationList())
+            { try { handler(); } catch (Exception exception) { Debug.LogException(exception); } }
+        }
+        private static void Notify<T1, T2>(Action<T1, T2> handlers, T1 first, T2 second)
+        {
+            if (handlers == null) return;
+            foreach (Action<T1, T2> handler in handlers.GetInvocationList())
+            { try { handler(first, second); } catch (Exception exception) { Debug.LogException(exception); } }
+        }
+
+        private static void ValidatePublicView(PublicGameViewV1 view)
+        {
+            if (view == null || !Enum.IsDefined(typeof(GamePhaseV1), view.Phase)
+                || view.Players == null || view.Players.Length < 2 || view.Players.Length > 10
+                || view.DeckCount < 1 || view.DeckCount > 4
+                || view.DrawPileCount < 0 || view.DrawPileCount > 216
+                || (view.DiscardPile?.Length ?? 0) > 216)
+                throw new InvalidOperationException("Invalid public projection.");
+            var ids = new HashSet<string>();
+            var total = view.DrawPileCount + (view.DiscardPile?.Length ?? 0);
+            foreach (var player in view.Players)
+            {
+                if (player == null || string.IsNullOrEmpty(player.PlayerId) || !ids.Add(player.PlayerId)
+                    || player.HandCount < 0 || player.HandCount > 216)
+                    throw new InvalidOperationException("Invalid player projection.");
+                total += player.HandCount;
+            }
+            if (total > view.DeckCount * 54) throw new InvalidOperationException("Invalid total card count projection.");
+            foreach (var card in view.DiscardPile ?? Array.Empty<CardViewV1>())
+            { if (card == null) throw new InvalidOperationException("Invalid discard."); ValidateCard(card); }
+            var result = view.LastCompletedRound;
+            if (result != null)
+            {
+                if ((result.Scores?.Length ?? 0) > 10 || (result.RevealedHands?.Length ?? 0) > 10)
+                    throw new InvalidOperationException("Invalid round results.");
+                foreach (var hand in result.RevealedHands ?? Array.Empty<RoundEndHandViewV1>())
+                {
+                    if (hand == null || (hand.Cards?.Length ?? 0) > 216) throw new InvalidOperationException("Invalid revealed hand.");
+                    foreach (var card in hand.Cards ?? Array.Empty<CardViewV1>()) ValidateCard(card);
+                }
+            }
+        }
+
+        private static void ValidateCard(CardViewV1 card)
+        {
+            if (card != null && (string.IsNullOrWhiteSpace(card.PhysicalCardId)
+                || !Enum.IsDefined(typeof(CardRankV1), card.Rank) || !Enum.IsDefined(typeof(CardSuitV1), card.Suit)))
+                throw new InvalidOperationException("Invalid card projection.");
         }
 
         private void RunOnMainThread(Action action, int? generation = null)
         {
+            if (_destroyed) return;
+            if (Interlocked.Increment(ref _queuedActions) > 2048)
+            {
+                Interlocked.Decrement(ref _queuedActions);
+                Interlocked.Exchange(ref _queueOverflow, 1);
+                return;
+            }
+            var owningGeneration = generation ?? Volatile.Read(ref _generation);
             _mainThreadActions.Enqueue(() =>
             {
-                if (generation.HasValue && generation.Value != Volatile.Read(ref _generation))
+                if (owningGeneration != Volatile.Read(ref _generation))
                     return;
                 action();
             });

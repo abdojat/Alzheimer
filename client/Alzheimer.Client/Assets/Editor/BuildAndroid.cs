@@ -34,7 +34,7 @@ namespace Alzheimer.Client.Editor
                 locationPathName = output,
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
-                options = BuildOptions.Development
+                options = IsRelease ? BuildOptions.None : BuildOptions.Development
             };
 
             var report = BuildPipeline.BuildPlayer(options);
@@ -50,16 +50,29 @@ namespace Alzheimer.Client.Editor
                 NamedBuildTarget.Android,
                 "com.yourstudio.alzheimer");
             PlayerSettings.productName = "Alzheimer";
-            PlayerSettings.bundleVersion = "1.5.0";
-            PlayerSettings.Android.bundleVersionCode = 5;
+            PlayerSettings.bundleVersion = "1.5.1";
+            PlayerSettings.Android.bundleVersionCode = 6;
             ConfigureLandscapeOrientation();
             PlayerSettings.SetScriptingBackend(
                 NamedBuildTarget.Android,
                 ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
-            EditorUserBuildSettings.development = true;
-            EditorUserBuildSettings.androidBuildType = AndroidBuildType.Debug;
+            EditorUserBuildSettings.development = !IsRelease;
+            EditorUserBuildSettings.androidBuildType = IsRelease ? AndroidBuildType.Release : AndroidBuildType.Debug;
+            EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Debugging;
+            PlayerSettings.Android.forceInternetPermission = true;
+            var endpoint = GetArgument("-serverUrl") ?? "https://alzheimer-server.onrender.com";
+            if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri)
+                || (uri.Scheme != "https" && (IsRelease || uri.Scheme != "http")))
+                throw new ArgumentException("Release server URL requires HTTPS; development requires HTTP(S).");
+            File.WriteAllText("Assets/Resources/client-server.txt", endpoint);
+            AssetDatabase.ImportAsset("Assets/Resources/client-server.txt");
+            var commit = GetArgument("-buildCommit") ?? "unknown";
+            if (!System.Text.RegularExpressions.Regex.IsMatch(commit, "^[A-Za-z0-9-]{1,64}$"))
+                throw new ArgumentException("Invalid build commit metadata.");
+            File.WriteAllText("Assets/Resources/client-build.txt", commit);
+            AssetDatabase.ImportAsset("Assets/Resources/client-build.txt");
 
             EditorBuildSettings.scenes = new[]
             {
@@ -67,6 +80,8 @@ namespace Alzheimer.Client.Editor
                 new EditorBuildSettingsScene("Assets/Scenes/GameTable.unity", true)
             };
         }
+
+        private static bool IsRelease => string.Equals(GetArgument("-buildMode"), "Release", StringComparison.OrdinalIgnoreCase);
 
         public static void ConfigureLandscapeOrientation()
         {
@@ -111,11 +126,10 @@ namespace Alzheimer.Client.Editor
                 if (application == null)
                     throw new InvalidDataException("Generated Android manifest has no application element.");
 
-                var cleartext = application.Attribute(AndroidNamespace + "usesCleartextTraffic");
                 if (EditorUserBuildSettings.development)
                     application.SetAttributeValue(AndroidNamespace + "usesCleartextTraffic", "true");
                 else
-                    cleartext?.Remove();
+                    application.SetAttributeValue(AndroidNamespace + "usesCleartextTraffic", "false");
 
                 if (!System.Linq.Enumerable.Any(manifest.Root.Elements("uses-permission"),
                     permission => (string)permission.Attribute(AndroidNamespace + "name") == "android.permission.VIBRATE"))

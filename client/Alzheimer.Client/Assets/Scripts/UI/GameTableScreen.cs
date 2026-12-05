@@ -34,6 +34,8 @@ namespace Alzheimer.Client.UI
         private readonly List<CardView> _cards = new List<CardView>();
         private readonly List<int> _selectedPeekIndices = new List<int>();
         private readonly HashSet<int> _revealedHandIndices = new HashSet<int>();
+        private readonly Dictionary<int, string> _revealedCardIds = new Dictionary<int, string>();
+        private int _revealedRound;
         private int _selectedHandIndex = -1;
         private Transform _cardParent;
         private Transform _actionParent;
@@ -54,9 +56,13 @@ namespace Alzheimer.Client.UI
         private GameObject _swapPopup;
         private float _swapNoticeUntil;
         private long _swapSequence;
+        private bool _initialized;
+        private DateTimeOffset UtcNow => _network?.ServerUtcNow ?? DateTimeOffset.UtcNow;
 
         public void Initialize(GameObject root)
         {
+            if (_initialized) return;
+            _initialized = true;
             var panel = CreatePanel(root.transform, "Table", GameTheme.Background);
             PartyBackdrop.Panel(panel.transform, "ActionPaper", new Vector2(.785f, .015f), new Vector2(.995f, .99f));
             var tableObject = new GameObject("RoundTable", typeof(RectTransform));
@@ -83,8 +89,7 @@ namespace Alzheimer.Client.UI
             _drawPileLabel.transform.parent.gameObject.AddComponent<Button>().onClick.AddListener(() =>
             {
                 var view = _network?.PublicGame;
-                if (!_submissionPending && !_roomUnavailable && view?.Phase == GamePhaseV1.AwaitingDraw
-                    && view.ActivePlayerId == _network.LocalPlayerId)
+                if (CanDraw())
                     Submit(GameplayActionV1.DrawCard);
             });
             _discardPileLabel = CreatePile(_table.transform, "Discard Pile", "DISCARD", new Vector2(0.55f, 0.53f));
@@ -94,7 +99,7 @@ namespace Alzheimer.Client.UI
             _drawnArtwork = new PlayingCardArtwork(privateDrawLabel.transform.parent);
             HideDrawnArtwork();
             _table.ReactionDropTarget = (RectTransform)_discardPileLabel.transform.parent;
-            _table.CanDragReaction = card => !_roomUnavailable && !_submissionPending
+            _table.CanDragReaction = card => _network?.HasCoherentState == true && !_roomUnavailable && !_submissionPending
                 && card.PlayerId == _network?.LocalPlayerId
                 && IsReactionWindowOpen(_network?.PublicGame)
                 && !IsLocalReactionDone(_network.PublicGame);
@@ -172,22 +177,39 @@ namespace Alzheimer.Client.UI
             var settingsButton = CreateButton(panel.transform, "Settings", "SETTINGS", 24, new Vector2(.89f,.115f), settings.Show);
             settingsButton.GetComponent<RectTransform>().sizeDelta = new Vector2(330, 60);
 
-            _network = UnityEngine.Object.FindAnyObjectByType<NetworkManager>();
+            _network = NetworkManager.Instance;
             if (_network != null)
             {
                 UnsubscribeNetworkEvents();
-                _network.PublicStateChanged += HandlePublicState;
-                _network.PublicTransitionReceived += HandleTransition;
-                _network.PrivateStateChanged += HandlePrivateState;
-                _network.StatusChanged += HandleConnectionStatus;
-                _network.CommandAccepted += HandleCommandAccepted;
-                _network.CommandRejected += HandleRejected;
-                _network.RoomClosed += HandleRoomClosed;
+                SubscribeNetworkEvents();
                 if (_network.PublicGame != null)
                     HandlePublicState(_network.PublicGame);
                 if (_network.PrivateGame != null)
                     HandlePrivateState(_network.PrivateGame);
             }
+        }
+
+        private void SubscribeNetworkEvents()
+        {
+            if (_network == null) return;
+            UnsubscribeNetworkEvents();
+                _network.PublicStateChanged += HandlePublicState;
+                _network.PublicTransitionReceived += HandleTransition;
+                _network.PrivateStateChanged += HandlePrivateState;
+                _network.StatusChanged += HandleConnectionStatus;
+                _network.CommandAccepted += HandleCommandAccepted;
+                _network.CommandRejected += HandleLobbyRejected;
+                _network.CommandFailed += HandleCommandFailed;
+                _network.ConnectionStateChanged += HandleConnectionState;
+                _network.AuthorizedHandReveal += HandleAuthorizedReveal;
+                _network.RoomClosed += HandleRoomClosed;
+        }
+        private void OnEnable()
+        {
+            if (_network == null) return;
+            SubscribeNetworkEvents();
+            if (_network.PublicGame != null) HandlePublicState(_network.PublicGame);
+            if (_network.PrivateGame != null) HandlePrivateState(_network.PrivateGame);
         }
 
         private void OnDisable()
@@ -205,7 +227,10 @@ namespace Alzheimer.Client.UI
             _network.PrivateStateChanged -= HandlePrivateState;
             _network.StatusChanged -= HandleConnectionStatus;
             _network.CommandAccepted -= HandleCommandAccepted;
-            _network.CommandRejected -= HandleRejected;
+            _network.CommandRejected -= HandleLobbyRejected;
+            _network.CommandFailed -= HandleCommandFailed;
+            _network.ConnectionStateChanged -= HandleConnectionState;
+            _network.AuthorizedHandReveal -= HandleAuthorizedReveal;
             _network.RoomClosed -= HandleRoomClosed;
         }
 
@@ -217,10 +242,10 @@ namespace Alzheimer.Client.UI
             var isReactionPhase = publicView?.Phase == GamePhaseV1.AwaitingReactionResolution;
             var reactionOpen = isReactionPhase
                 && publicView.ReactionDeadlineUtc.HasValue
-                && publicView.ReactionDeadlineUtc.Value > DateTimeOffset.UtcNow;
+                && publicView.ReactionDeadlineUtc.Value > UtcNow;
             if (isReactionPhase && publicView.ReactionDeadlineUtc.HasValue)
             {
-                var seconds = (publicView.ReactionDeadlineUtc.Value - DateTimeOffset.UtcNow).TotalSeconds;
+                var seconds = (publicView.ReactionDeadlineUtc.Value - UtcNow).TotalSeconds;
                 _timer.color = seconds <= 5 ? GameTheme.Danger : GameTheme.Reward;
                 _timer.text = $"Reaction: {(seconds > 0 ? Mathf.CeilToInt((float)seconds) + "s" : "closing")} | "
                     + FormatReactionTargets(publicView);
@@ -231,7 +256,7 @@ namespace Alzheimer.Client.UI
                 if (_network?.PrivateGame?.Public?.Phase == GamePhaseV1.AwaitingAbilityResolution
                     && abilityDeadline.HasValue)
                 {
-                    var seconds = (abilityDeadline.Value - DateTimeOffset.UtcNow).TotalSeconds;
+                    var seconds = (abilityDeadline.Value - UtcNow).TotalSeconds;
                     _timer.color = seconds <= 5 ? GameTheme.Danger : GameTheme.Reward;
                     _timer.text = seconds > 0
                         ? $"Ability: {Mathf.CeilToInt((float)seconds)}s"
@@ -257,7 +282,7 @@ namespace Alzheimer.Client.UI
 
             var abilityOpen = privateView?.Public?.Phase == GamePhaseV1.AwaitingAbilityResolution
                 && privateView.AbilityDeadlineUtc.HasValue
-                && privateView.AbilityDeadlineUtc.Value > DateTimeOffset.UtcNow;
+                && privateView.AbilityDeadlineUtc.Value > UtcNow;
             if (_abilityControlsWereOpen != abilityOpen)
             {
                 _abilityControlsWereOpen = abilityOpen;
@@ -270,16 +295,17 @@ namespace Alzheimer.Client.UI
                 }
             }
 
-            if (_handRevealUntilUtc != default && DateTimeOffset.UtcNow >= _handRevealUntilUtc)
+            if (_handRevealUntilUtc != default && UtcNow >= _handRevealUntilUtc)
             {
                 foreach (var card in _cards)
                     if (card != null)
                         card.SetFaceDown();
                 _revealedHandIndices.Clear();
+                _revealedCardIds.Clear();
                 _handRevealUntilUtc = default;
             }
 
-            if (_drawnRevealUntilUtc != default && DateTimeOffset.UtcNow >= _drawnRevealUntilUtc)
+            if (_drawnRevealUntilUtc != default && UtcNow >= _drawnRevealUntilUtc)
             {
                 _drawnCardText.text = "";
                 HideDrawnArtwork();
@@ -298,8 +324,14 @@ namespace Alzheimer.Client.UI
             _pendingCommandId = null;
             foreach (var card in _cards) { card.SetFaceDown(); card.SetInteractable(false); }
             foreach (var button in _actionParent.GetComponentsInChildren<Button>()) button.interactable = false;
+            _initialRevealRequested = false; _jackRevealIndex = -1;
+            _selectedPeekIndices.Clear(); _selectedHandIndex = -1;
+            _resultOverlay.SetActive(false);
+            _drawPileLabel.transform.parent.GetComponent<Button>().interactable = false;
+            _timer.text = "Timer: --";
             _drawnRevealUntilUtc = default; _handRevealUntilUtc = default;
             _revealedHandIndices.Clear(); _drawnCardText.text = ""; HideDrawnArtwork();
+            _revealedCardIds.Clear();
             _status.text = "Room closed. Leave the table to create or join another room.";
             InformationPopup.Show(transform, "Room closed", _status.text);
             if (_network?.PrivateGame != null)
@@ -309,31 +341,48 @@ namespace Alzheimer.Client.UI
             }
         }
 
+        private void HandleConnectionState(ConnectionState state)
+        {
+            if (state != ConnectionState.Connected) HandleRoomClosed();
+        }
+
+        private void HandleAuthorizedReveal(int[] indices)
+        {
+            if (_network?.HasCoherentState != true || _roomUnavailable) return;
+            RevealKnownCards(_network.PrivateGame, indices);
+            RenderHand(_network.PrivateGame);
+        }
+
         private void HandleConnectionStatus(string message)
         {
-            if (!string.IsNullOrEmpty(message))
-            {
-                _status.text = message;
-                if (message.StartsWith("Connection lost:", StringComparison.Ordinal))
-                {
-                    InformationPopup.Show(transform, "Connection lost", "The match is unavailable. Leave the table and join a new room once connected.");
-                    _animations.Cancel();
-                    _table.DismissMagnifier();
-                    _roomUnavailable = true;
-                    _submissionPending = false;
-                    _pendingCommandId = null;
-                    _initialRevealRequested = false;
-                    _jackRevealIndex = -1;
-                    if (_network?.PrivateGame != null)
-                    {
-                        RenderHand(_network.PrivateGame);
-                        RenderActions(_network.PrivateGame);
-                    }
-                }
-            }
+            if (!string.IsNullOrEmpty(message)) _status.text = message;
+        }
+
+        private void HandleLobbyRejected(string error)
+        {
+            if (_restartPending) HandleRejected(error);
+        }
+
+        private void HandleCommandFailed(Guid id, string error)
+        {
+            if (_pendingCommandId == id) RejectWithFeedback(error, _network?.LastCommandWasIncorrectThrow != true);
+        }
+
+        private bool CanDraw()
+        {
+            var view = _network?.PublicGame;
+            return !_roomUnavailable && !_submissionPending && _network != null && _network.HasCoherentState
+                && view != null && !view.MatchCompleted && view.DrawPileCount > 0
+                && view.ActivePlayerId == _network.LocalPlayerId
+                && (view.Phase == GamePhaseV1.AwaitingDraw || view.Phase == GamePhaseV1.FinalPhase);
         }
 
         private void HandleRejected(string error)
+        {
+            RejectWithFeedback(error, true);
+        }
+
+        private void RejectWithFeedback(string error, bool showPopup)
         {
             _restartPending = false;
             ClearKingTarget();
@@ -342,7 +391,10 @@ namespace Alzheimer.Client.UI
             _initialRevealRequested = false;
             _jackRevealIndex = -1;
             _status.text = "Server rejected action: " + error;
-            InformationPopup.Show(transform, "Action rejected", error);
+            // A rule penalty is expected gameplay. Keep the returned card visible rather
+            // than covering its temporary authorized reveal with a modal error dialog.
+            if (showPopup)
+                InformationPopup.Show(transform, "Action rejected", error);
             if (_network?.PrivateGame != null)
             {
                 RenderHand(_network.PrivateGame);
@@ -379,6 +431,7 @@ namespace Alzheimer.Client.UI
         {
             if (publicView == null)
                 return;
+            if (_network?.HasCoherentState == true) _roomUnavailable = false;
             if (_wasMatchCompleted && !publicView.MatchCompleted)
             {
                 _dismissedResultRound = 0;
@@ -407,6 +460,8 @@ namespace Alzheimer.Client.UI
             }
             ClearKingTarget();
             _table.DismissMagnifier();
+            foreach (var button in _actionParent.GetComponentsInChildren<Button>()) button.interactable = false;
+            _drawPileLabel.transform.parent.GetComponent<Button>().interactable = CanDraw();
             RenderSeats(publicView);
             _animations.Observe(publicView);
             var activeName = FindPlayerName(publicView, publicView.ActivePlayerId);
@@ -453,8 +508,19 @@ namespace Alzheimer.Client.UI
                 return;
             _table.DismissMagnifier();
             if (_selectedHandIndex >= (privateView.OwnHand?.Length ?? 0)) _selectedHandIndex = -1;
-            _revealedHandIndices.Clear();
-            _handRevealUntilUtc = default;
+            if (_revealedRound != privateView.Public?.RoundNumber || _handRevealUntilUtc <= UtcNow)
+            {
+                _revealedHandIndices.Clear(); _revealedCardIds.Clear(); _handRevealUntilUtc = default;
+            }
+            else
+            {
+                foreach (var index in _revealedHandIndices.ToArray())
+                    if (index < 0 || index >= (privateView.OwnHand?.Length ?? 0)
+                        || privateView.OwnHand[index]?.KnownCard == null
+                        || !_revealedCardIds.TryGetValue(index, out var id)
+                        || id != privateView.OwnHand[index].KnownCard.PhysicalCardId)
+                    { _revealedHandIndices.Remove(index); _revealedCardIds.Remove(index); }
+            }
             var drawn = privateView.PendingDrawnCard;
             if (drawn == null)
             {
@@ -466,17 +532,6 @@ namespace Alzheimer.Client.UI
             else if (drawn.PhysicalCardId != _viewedDrawnCardId)
                 ShowDrawnCard(drawn);
 
-            if (_initialRevealRequested && _selectedPeekIndices.Count == 2)
-            {
-                RevealKnownCards(privateView, _selectedPeekIndices);
-                _initialRevealRequested = false;
-            }
-            else if (_jackRevealIndex >= 0)
-            {
-                RevealKnownCards(privateView, new[] { _jackRevealIndex });
-                _jackRevealIndex = -1;
-            }
-
             RenderHand(privateView);
             RenderActions(privateView);
         }
@@ -485,6 +540,17 @@ namespace Alzheimer.Client.UI
         {
             if (!_pendingCommandId.HasValue || _pendingCommandId.Value != commandId)
                 return;
+            if (_network?.PrivateGame != null)
+            {
+                var currentSequence = _network.LastCommandSequence == _network.PrivateSequence;
+                if (_initialRevealRequested && _selectedPeekIndices.Count == 2)
+                    RevealKnownCards(_network.PrivateGame, _selectedPeekIndices.Where(i => currentSequence || _network.IsAcknowledgedCardCurrent(i)));
+                else if (_jackRevealIndex >= 0)
+                    RevealKnownCards(_network.PrivateGame, currentSequence || _network.IsAcknowledgedCardCurrent(_jackRevealIndex)
+                        ? new[] { _jackRevealIndex } : Array.Empty<int>());
+            }
+            _initialRevealRequested = false;
+            _jackRevealIndex = -1;
             ClearKingTarget();
             _submissionPending = false;
             _pendingCommandId = null;
@@ -497,6 +563,10 @@ namespace Alzheimer.Client.UI
 
         private void RenderHand(PlayerGameViewV1 privateView)
         {
+            // A late command completion may arrive between newer public/private broadcasts.
+            // It must not rebuild seats from an older embedded public projection.
+            if (_network?.PublicGame != null && !ReferenceEquals(privateView.Public, _network.PublicGame))
+                return;
             RenderSeats(privateView.Public);
             _cards.Clear();
             var localId = _network?.LocalPlayerId ?? privateView.Public?.HostPlayerId;
@@ -591,9 +661,8 @@ namespace Alzheimer.Client.UI
             }
             _resultOverlay.SetActive(false);
             var publicView = privateView.Public;
-            _drawPileLabel.transform.parent.GetComponent<Button>().interactable = !_roomUnavailable && !_submissionPending
-                && publicView?.Phase == GamePhaseV1.AwaitingDraw && publicView.ActivePlayerId == _network?.LocalPlayerId;
-            if (publicView == null)
+            _drawPileLabel.transform.parent.GetComponent<Button>().interactable = CanDraw();
+            if (publicView == null || _roomUnavailable || _network?.HasCoherentState != true)
                 return;
 
             RefreshTargets();
@@ -645,7 +714,7 @@ namespace Alzheimer.Client.UI
             if (!isLocalTurn)
                 return;
 
-            if (publicView.Phase == GamePhaseV1.AwaitingDraw)
+            if (publicView.Phase == GamePhaseV1.AwaitingDraw || publicView.Phase == GamePhaseV1.FinalPhase)
                 _status.text = "Tap the draw pile to draw a card.";
             else if (publicView.Phase == GamePhaseV1.AwaitingDrawResolution)
             {
@@ -776,7 +845,7 @@ namespace Alzheimer.Client.UI
         private void RenderAbilityResolution(PlayerGameViewV1 privateView)
         {
             if (!privateView.AbilityDeadlineUtc.HasValue
-                || privateView.AbilityDeadlineUtc.Value <= DateTimeOffset.UtcNow)
+                || privateView.AbilityDeadlineUtc.Value <= UtcNow)
             {
                 CreateActionButton("ABILITY WINDOW CLOSED", () => { }).interactable = false;
                 return;
@@ -821,7 +890,7 @@ namespace Alzheimer.Client.UI
             return !_roomUnavailable && !_submissionPending && view?.Public?.ActivePlayerId == _network?.LocalPlayerId
                 && view.Public.Phase == GamePhaseV1.AwaitingAbilityResolution
                 && view.PendingDrawnCard?.Rank == CardRankV1.King
-                && view.AbilityDeadlineUtc > DateTimeOffset.UtcNow;
+                && view.AbilityDeadlineUtc > UtcNow;
         }
 
         private void RefreshTargets()
@@ -884,7 +953,7 @@ namespace Alzheimer.Client.UI
 
         private bool CanSelectHand(PlayerGameViewV1 view)
         {
-            if (_roomUnavailable || _submissionPending || view?.Public == null || view.OwnHand == null)
+            if (_roomUnavailable || _submissionPending || _network?.HasCoherentState != true || view?.Public == null || view.OwnHand == null)
                 return false;
 
             var publicView = view.Public;
@@ -898,7 +967,7 @@ namespace Alzheimer.Client.UI
                 return HasResolution(view, DrawResolutionOptionV1.Replace);
             return publicView.Phase == GamePhaseV1.AwaitingAbilityResolution
                 && view.AbilityDeadlineUtc.HasValue
-                && view.AbilityDeadlineUtc.Value > DateTimeOffset.UtcNow;
+                && view.AbilityDeadlineUtc.Value > UtcNow;
         }
 
         private bool IsLocalReactionDone(PublicGameViewV1 view)
@@ -907,12 +976,12 @@ namespace Alzheimer.Client.UI
                 && Array.IndexOf(view.ReactionDonePlayerIds, _network?.LocalPlayerId) >= 0;
         }
 
-        private static bool IsReactionWindowOpen(PublicGameViewV1 view)
+        private bool IsReactionWindowOpen(PublicGameViewV1 view)
         {
             return view?.Phase == GamePhaseV1.AwaitingReactionResolution
                 && view.ReactionWindowId.HasValue
                 && view.ReactionDeadlineUtc.HasValue
-                && view.ReactionDeadlineUtc.Value > DateTimeOffset.UtcNow;
+                && view.ReactionDeadlineUtc.Value > UtcNow;
         }
 
         private static string FormatReactionTargets(PublicGameViewV1 view)
@@ -1059,7 +1128,7 @@ namespace Alzheimer.Client.UI
             _drawnCardText.text = "Drawn card: " + FormatCard(drawn);
             _drawnArtwork.Reveal(FormatCard(drawn));
             _drawnCardImage.color = GameTheme.Card;
-            _drawnRevealUntilUtc = DateTimeOffset.UtcNow.AddSeconds(5);
+            _drawnRevealUntilUtc = UtcNow.AddSeconds(5);
         }
 
         private bool HasViewedDrawnCard(PlayerGameViewV1 privateView)
@@ -1076,11 +1145,17 @@ namespace Alzheimer.Client.UI
             foreach (var index in indices)
             {
                 if (index >= 0 && index < privateView.OwnHand.Length
-                    && privateView.OwnHand[index].KnownCard != null)
+                    && privateView.OwnHand[index]?.KnownCard != null)
+                {
                     _revealedHandIndices.Add(index);
+                    _revealedCardIds[index] = privateView.OwnHand[index].KnownCard.PhysicalCardId;
+                }
             }
             if (_revealedHandIndices.Count > 0)
-                _handRevealUntilUtc = DateTimeOffset.UtcNow.AddSeconds(5);
+            {
+                _revealedRound = privateView.Public?.RoundNumber ?? 0;
+                _handRevealUntilUtc = UtcNow.AddSeconds(5);
+            }
         }
 
         private void SubmitReactionDone()
@@ -1097,13 +1172,8 @@ namespace Alzheimer.Client.UI
 
         private void SubmitCommand(GameplayCommandV1 command, bool preserveSelection = false)
         {
-            if (_roomUnavailable) return;
-            if (_network == null)
-            {
-                _status.text = "Network manager is unavailable.";
-                return;
-            }
-            if (command == null || _submissionPending)
+            if (_roomUnavailable || _network == null || !_network.HasCoherentState) return;
+            if (command == null || _submissionPending || !IsCommandCurrent(command))
                 return;
 
             ClearKingTarget();
@@ -1119,13 +1189,51 @@ namespace Alzheimer.Client.UI
                         card.SetSelected(false);
             }
 
+            _network.SubmitCommand(command);
             _status.text = "Submitting action...";
             if (_network.PrivateGame != null)
             {
                 RenderHand(_network.PrivateGame);
                 RenderActions(_network.PrivateGame);
             }
-            _network.SubmitCommand(command);
+        }
+
+        private bool IsCommandCurrent(GameplayCommandV1 command)
+        {
+            var own = _network.PrivateGame; var view = _network.PublicGame;
+            bool Slot(int? index) => index.HasValue && index.Value >= 0 && index.Value < own.OwnHand.Length;
+            var turn = view.ActivePlayerId == _network.LocalPlayerId;
+            switch (command.Action)
+            {
+                case GameplayActionV1.DrawCard: return CanDraw();
+                case GameplayActionV1.PeekInitialCards:
+                    return view.Phase == GamePhaseV1.WaitingForInitialPeeks && !HasKnownHandCard(own)
+                        && Slot(command.FirstHandIndex) && Slot(command.SecondHandIndex) && command.FirstHandIndex != command.SecondHandIndex;
+                case GameplayActionV1.DiscardDrawnCard:
+                    return turn && view.Phase == GamePhaseV1.AwaitingDrawResolution && HasResolution(own, DrawResolutionOptionV1.Discard);
+                case GameplayActionV1.ReplaceHandCard:
+                    return turn && view.Phase == GamePhaseV1.AwaitingDrawResolution && Slot(command.HandIndex) && HasResolution(own, DrawResolutionOptionV1.Replace);
+                case GameplayActionV1.ActivateDrawnAbility:
+                    return turn && view.Phase == GamePhaseV1.AwaitingDrawResolution && HasResolution(own, DrawResolutionOptionV1.ActivateAbility);
+                case GameplayActionV1.CallAlzheimer: return turn && own.CanCallAlzheimer;
+                case GameplayActionV1.EndTurn: return turn && own.CanEndTurn;
+                case GameplayActionV1.ThrowReactionCard:
+                case GameplayActionV1.MarkReactionDone:
+                    return IsReactionWindowOpen(view) && !IsLocalReactionDone(view) && command.ReactionWindowId == view.ReactionWindowId
+                        && (command.Action != GameplayActionV1.ThrowReactionCard || Slot(command.HandIndex));
+                case GameplayActionV1.ResolveJackAbility:
+                case GameplayActionV1.ResolveQueenAbility:
+                case GameplayActionV1.ResolveKingAbility:
+                    if (!turn || view.Phase != GamePhaseV1.AwaitingAbilityResolution || !Slot(command.HandIndex)
+                        || !own.AbilityDeadlineUtc.HasValue || own.AbilityDeadlineUtc.Value <= UtcNow) return false;
+                    var expected = command.Action == GameplayActionV1.ResolveJackAbility ? CardRankV1.Jack
+                        : command.Action == GameplayActionV1.ResolveQueenAbility ? CardRankV1.Queen : CardRankV1.King;
+                    if (own.PendingDrawnCard?.Rank != expected) return false;
+                    if (expected != CardRankV1.King) return true;
+                    var target = Array.Find(view.Players, p => p.PlayerId == command.TargetPlayerId && p.PlayerId != _network.LocalPlayerId);
+                    return target != null && command.TargetHandIndex.HasValue && command.TargetHandIndex.Value >= 0 && command.TargetHandIndex.Value < target.HandCount;
+                default: return false;
+            }
         }
 
         private void HideDrawnArtwork()
@@ -1383,6 +1491,12 @@ namespace Alzheimer.Client.UI
             text.text = value;
             GameTheme.StyleText(text, fontSize >= 38 || name == "Label");
             text.fontSize = fontSize;
+            if (fontSize >= 38)
+            {
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = 18;
+                text.resizeTextMaxSize = fontSize;
+            }
             text.alignment = TextAnchor.MiddleCenter;
             text.color = GameTheme.Card;
             text.raycastTarget = false;

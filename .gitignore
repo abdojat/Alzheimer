@@ -42,3 +42,7 @@ web/*.tsbuildinfo
 
 # Local validation evidence and builds
 /artifacts/
+
+# Generated per-build provenance, loaded by the Android diagnostics ring.
+client/Alzheimer.Client/Assets/Resources/client-build.txt
+client/Alzheimer.Client/Assets/Resources/client-build.txt.meta

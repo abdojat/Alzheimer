@@ -49,19 +49,19 @@ namespace Alzheimer.Client.Tests
                 table.ReactionDropped = c => submitted++;
                 var data = new UnityEngine.EventSystems.PointerEventData(events.GetComponent<UnityEngine.EventSystems.EventSystem>())
                     { position = Vector2.zero };
-                gesture.OnBeginDrag(data); gesture.OnEndDrag(data);
+                gesture.OnPointerDown(data); gesture.OnBeginDrag(data); gesture.OnEndDrag(data);
                 Assert.That(submitted, Is.EqualTo(1));
                 data.position = new Vector2(500,500);
-                gesture.OnBeginDrag(data); gesture.OnEndDrag(data);
+                gesture.OnPointerDown(data); gesture.OnBeginDrag(data); gesture.OnEndDrag(data);
                 Assert.That(submitted, Is.EqualTo(1), "Outside drops cancel");
                 data.position = Vector2.zero;
-                gesture.OnBeginDrag(data); allowed = false; gesture.OnEndDrag(data);
+                gesture.OnPointerDown(data); gesture.OnBeginDrag(data); allowed = false; gesture.OnEndDrag(data);
                 Assert.That(submitted, Is.EqualTo(1), "Done, deadline or pending state cancels");
                 allowed = true;
-                gesture.OnBeginDrag(data); table.Render(view, "a", null, false); gesture.OnEndDrag(data);
+                gesture.OnPointerDown(data); gesture.OnBeginDrag(data); table.Render(view, "a", null, false); gesture.OnEndDrag(data);
                 Assert.That(submitted, Is.EqualTo(1), "Snapshot changes invalidate the dragged slot");
                 allowed = false;
-                gesture.OnBeginDrag(data); gesture.OnEndDrag(data);
+                gesture.OnPointerDown(data); gesture.OnBeginDrag(data); gesture.OnEndDrag(data);
                 Assert.That(submitted, Is.EqualTo(1));
             }
             finally { UnityEngine.Object.DestroyImmediate(go); UnityEngine.Object.DestroyImmediate(events); }

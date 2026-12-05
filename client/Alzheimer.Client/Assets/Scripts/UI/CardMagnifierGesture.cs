@@ -15,6 +15,8 @@ namespace Alzheimer.Client.UI
         private int _dragRevision;
         public void OnBeginDrag(PointerEventData data)
         {
+            if (data.pointerId != _pointerId) return;
+            if (_card == null || _table == null || _dragPreview != null) return;
             Dismiss();
             _card.SuppressNextTap = true;
             if (_table?.CanDragReaction?.Invoke(_card) != true) return;
@@ -57,17 +59,22 @@ namespace Alzheimer.Client.UI
         public void Initialize(CardView card, RoundTableLayout table) { _card = card; _table = table; }
         public void OnPointerDown(PointerEventData data)
         {
+            if (_card == null || _table == null || _pressed || _dragPreview != null) return;
+            _pointerId = data.pointerId;
+            _dragRevision = _table.RenderRevision;
             _card.SuppressNextTap = false;
             _pressed = true; _shown = false; _pressedAt = Time.unscaledTime;
         }
         private void Update()
         {
             if (_dragPreview != null && !DragStillValid()) CancelDrag();
+            if (_pressed && (_table == null || _table.RenderRevision != _dragRevision)) Dismiss();
             if (!_pressed || _shown || Time.unscaledTime - _pressedAt < .45f) return;
             _shown = true; _card.SuppressNextTap = true; _table.ShowMagnifier(_card);
         }
-        public void OnPointerUp(PointerEventData data) { Dismiss(); }
-        public void OnPointerExit(PointerEventData data) { Dismiss(); }
+        public void OnPointerUp(PointerEventData data) { if (data.pointerId == _pointerId) Dismiss(); }
+        public void OnPointerExit(PointerEventData data) { if (data.pointerId == _pointerId) Dismiss(); }
+        private void OnApplicationPause(bool paused) { if (paused) { Dismiss(); CancelDrag(); } }
         private void OnDisable() { Dismiss(); CancelDrag(); }
         private void Dismiss() { _pressed = false; _table?.DismissMagnifier(); }
     }

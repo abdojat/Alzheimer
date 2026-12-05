@@ -253,6 +253,7 @@ namespace Alzheimer.Client.Networking
     [Serializable]
     public sealed class GameCommandResponseV1
     {
+        [JsonProperty("events")] public GameEventV1[] Events;
         [JsonProperty("protocolVersion")] public int ProtocolVersion;
         [JsonProperty("stateSequence")] public long? StateSequence;
         [JsonProperty("commandId")] public Guid? CommandId;

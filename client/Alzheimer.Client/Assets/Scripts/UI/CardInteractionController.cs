@@ -11,6 +11,7 @@ namespace Alzheimer.Client.UI
 
         public void Initialize(IReadOnlyList<CardView> cards, Text status)
         {
+            Unsubscribe();
             _status = status;
             _cards.Clear();
             foreach (var card in cards)
@@ -19,6 +20,13 @@ namespace Alzheimer.Client.UI
                 card.Selected += HandleCardSelected;
             }
         }
+
+        private void Unsubscribe()
+        {
+            foreach (var card in _cards) if (card != null) card.Selected -= HandleCardSelected;
+            _cards.Clear();
+        }
+        private void OnDestroy() => Unsubscribe();
 
         private void HandleCardSelected(CardView selected)
         {

@@ -38,6 +38,12 @@ namespace Alzheimer.Client.UI
             slider.value = TablePresentationSettings.Volume;
             slider.onValueChanged.AddListener(value => TablePresentationSettings.Volume = value);
             Button("English / \u0627\u0644\u0639\u0631\u0628\u064a\u0629", ClientLanguage.Toggle);
+            Button("Export diagnostics", () =>
+            {
+                try { InformationPopup.Show(transform, "Diagnostics saved", Alzheimer.Client.Networking.ClientDiagnostics.Export()); }
+                catch (System.IO.IOException) { InformationPopup.Show(transform, "Diagnostics", "Unable to save diagnostics."); }
+                catch (System.UnauthorizedAccessException) { InformationPopup.Show(transform, "Diagnostics", "Unable to save diagnostics."); }
+            });
             Button("CLOSE", () => _panel.SetActive(false));
             _panel.SetActive(false);
         }

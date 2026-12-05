@@ -1,0 +1,58 @@
+name: Android validation (licensed Windows runner)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unity-android:
+    # Requires Unity 6000.6.10f1, activated license, Android module and UNITY_EDITOR_PATH.
+    # Keep untrusted PR code off this persistent licensed runner.
+    runs-on: [self-hosted, Windows, unity-android]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Start real gameplay server
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory builds/validation -Force | Out-Null
+          $project = Join-Path $env:GITHUB_WORKSPACE 'server/Alzheimer.Server'
+          $server = Start-Process dotnet -ArgumentList @('run', '--project', ('"' + $project + '"'), '--no-launch-profile', '--urls', 'http://localhost:18765') -WindowStyle Hidden -PassThru -RedirectStandardOutput builds/validation/android-ci-server.log -RedirectStandardError builds/validation/android-ci-server-error.log
+          $server.Id | Set-Content builds/validation/android-ci-server.pid
+      - name: Play Mode compilation and regressions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory builds/validation -Force | Out-Null
+          $project = Join-Path $env:GITHUB_WORKSPACE 'client/Alzheimer.Client'
+          $results = Join-Path $env:GITHUB_WORKSPACE 'builds/validation/android-ci.xml'
+          $log = Join-Path $env:GITHUB_WORKSPACE 'builds/validation/android-ci.log'
+          $arguments = @('-batchmode', '-nographics', '-projectPath', ('"' + $project + '"'), '-runTests', '-testPlatform', 'PlayMode', '-testServerUrl', 'http://localhost:18765', '-testResults', ('"' + $results + '"'), '-logFile', ('"' + $log + '"'))
+          $process = Start-Process $env:UNITY_EDITOR_PATH -ArgumentList $arguments -WindowStyle Hidden -PassThru -Wait
+          if ($process.ExitCode -ne 0 -or !(Test-Path $results)) { throw 'Unity tests did not finish successfully' }
+          [xml]$report = Get-Content $results
+          if ([int]$report.'test-run'.failed -ne 0 -or [int]$report.'test-run'.passed -eq 0) { throw 'Unity regressions failed or no tests ran' }
+      - name: Development APK
+        shell: pwsh
+        run: ./client/Alzheimer.Client/build-android.ps1 -UnityExe $env:UNITY_EDITOR_PATH -BuildMode Development
+      - name: Release APK (runner signing configuration)
+        shell: pwsh
+        run: ./client/Alzheimer.Client/build-android.ps1 -UnityExe $env:UNITY_EDITOR_PATH -BuildMode Release
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-validation
+          path: |
+            builds/validation/android-ci*
+            builds/android/*
+            client/Alzheimer.Client/build-android-*.log
+      - name: Stop test server
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path builds/validation/android-ci-server.pid) {
+            $serverProcessId = [int](Get-Content builds/validation/android-ci-server.pid)
+            & taskkill.exe /PID $serverProcessId /T /F
+          }

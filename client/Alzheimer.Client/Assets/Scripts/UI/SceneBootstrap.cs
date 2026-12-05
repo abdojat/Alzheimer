@@ -50,33 +50,28 @@ namespace Alzheimer.Client.UI
 
         private static void EnsureManagers()
         {
-            var gameManagers = Object.FindObjectsByType<GameManager>(FindObjectsInactive.Include);
-            if (gameManagers.Length == 0)
+            // Inactive scene components may never have run Awake and are not valid singletons.
+            if (GameManager.Instance == null)
             {
                 var gameManager = new GameObject("GameManager");
                 gameManager.AddComponent<GameManager>();
-                gameManager.AddComponent<ReactionTimerController>();
             }
-            else
-            {
-                for (var i = 1; i < gameManagers.Length; i++)
-                    Object.Destroy(gameManagers[i].gameObject);
+            GameManager.Instance.gameObject.SetActive(true);
+            GameManager.Instance.enabled = true;
+            if (GameManager.Instance.GetComponent<ReactionTimerController>() == null)
+                GameManager.Instance.gameObject.AddComponent<ReactionTimerController>();
+            foreach (var manager in Object.FindObjectsByType<GameManager>(FindObjectsInactive.Include))
+                if (manager != GameManager.Instance) { manager.gameObject.SetActive(false); Object.Destroy(manager.gameObject); }
 
-                if (gameManagers[0].GetComponent<ReactionTimerController>() == null)
-                    gameManagers[0].gameObject.AddComponent<ReactionTimerController>();
-            }
-
-            var networkManagers = Object.FindObjectsByType<NetworkManager>(FindObjectsInactive.Include);
-            if (networkManagers.Length == 0)
+            if (NetworkManager.Instance == null)
             {
                 var networkManager = new GameObject("NetworkManager");
                 networkManager.AddComponent<NetworkManager>();
             }
-            else
-            {
-                for (var i = 1; i < networkManagers.Length; i++)
-                    Object.Destroy(networkManagers[i].gameObject);
-            }
+            NetworkManager.Instance.gameObject.SetActive(true);
+            NetworkManager.Instance.enabled = true;
+            foreach (var manager in Object.FindObjectsByType<NetworkManager>(FindObjectsInactive.Include))
+                if (manager != NetworkManager.Instance) { manager.gameObject.SetActive(false); Object.Destroy(manager.gameObject); }
         }
 
         private static void EnsureCamera()
@@ -105,7 +100,7 @@ namespace Alzheimer.Client.UI
             foreach (var eventSystem in eventSystems)
             {
                 if (eventSystem != null && eventSystem != primary)
-                    Object.Destroy(eventSystem.gameObject);
+                    { eventSystem.gameObject.SetActive(false); Object.Destroy(eventSystem.gameObject); }
             }
 
             if (primary == null)

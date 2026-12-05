@@ -18,11 +18,17 @@ namespace Alzheimer.Client.UI
         private Button _createButton;
         private Button _joinButton;
         private Button _leaveButton;
+        private Button _retryButton;
+        private Coroutine _retryLoop;
         private bool _lobbyPending;
         private NetworkManager _network;
+        private bool _navigating;
+        private bool _initialized;
 
         public void Initialize(GameObject root)
         {
+            if (_initialized) return;
+            _initialized = true;
             var panel = CreatePanel(root.transform, "Background", GameTheme.Background);
             PartyBackdrop.Menu(panel.transform);
             var language = CreateButton(panel.transform, "Language", "English / \u0627\u0644\u0639\u0631\u0628\u064a\u0629", 24, new Vector2(0, 1), ClientLanguage.Toggle);
@@ -46,7 +52,7 @@ namespace Alzheimer.Client.UI
             var heading = CreateText(panel.transform, "RoomHeading", "YOUR TABLE", 42);
             SetAnchored(heading.rectTransform, new Vector2(0.75f, 0.86f), new Vector2(0.75f, 0.86f), new Vector2(800f, 70f));
 
-            _network = Object.FindAnyObjectByType<NetworkManager>();
+            _network = NetworkManager.Instance;
             if (_network != null)
             {
                 UnsubscribeNetworkEvents();
@@ -59,6 +65,8 @@ namespace Alzheimer.Client.UI
 
             _status = CreateText(panel.transform, "Status", "Create a table or join a friend.", 26);
             SetAnchored(_status.rectTransform, new Vector2(0.75f, 0.76f), new Vector2(0.75f, 0.76f), new Vector2(800f, 90f));
+            _retryButton = CreateButton(panel.transform, "RetryConnection", "CONNECT", 22, new Vector2(.75f, .695f), Connect);
+            _retryButton.GetComponent<RectTransform>().sizeDelta = new Vector2(280f, 42f);
 
             AddCaption(panel.transform, "YOUR NAME", 0.25f, 0.46f);
             _name = CreateInput(panel.transform, "DisplayName", "Display name", 0.25f, 0.39f);
@@ -91,11 +99,28 @@ namespace Alzheimer.Client.UI
             SetAnchored(_lobbyText.rectTransform, new Vector2(0.75f, 0.065f), new Vector2(0.75f, 0.065f), new Vector2(850f, 90f));
             if (_network?.Lobby != null) HandleLobby(_network.Lobby);
             else RefreshLobbyButtons();
+            StartRetryLoop();
         }
 
         private void OnDisable()
         {
+            if (_retryLoop != null) StopCoroutine(_retryLoop);
+            _retryLoop = null;
             UnsubscribeNetworkEvents();
+        }
+
+        private void OnEnable()
+        {
+            if (_network == null || _startButton == null) return;
+            UnsubscribeNetworkEvents();
+            _network.StatusChanged += HandleStatus;
+            _network.LobbyChanged += HandleLobby;
+            _network.CommandRejected += HandleRejected;
+            _network.RoomClosed += HandleRoomClosed;
+            _network.PublicStateChanged += HandleMatchStarted;
+            _navigating = false;
+            HandleLobby(_network.Lobby);
+            StartRetryLoop();
         }
 
         private void UnsubscribeNetworkEvents()
@@ -109,18 +134,27 @@ namespace Alzheimer.Client.UI
             _network.PublicStateChanged -= HandleMatchStarted;
         }
 
-        private System.Collections.IEnumerator Start()
+        private void StartRetryLoop()
+        {
+            if (_retryLoop == null && _network != null && isActiveAndEnabled && Application.platform == RuntimePlatform.Android)
+                _retryLoop = StartCoroutine(RetryConnection());
+        }
+
+        private System.Collections.IEnumerator RetryConnection()
         {
             if (Application.platform != RuntimePlatform.Android) yield break;
+            var retry = 2f;
             while (true)
             {
+                if (_network?.IsConnected == true) retry = 2f;
                 if (_network != null && !_network.IsConnected && !_network.IsConnecting)
                 {
                     HandleStatus("Connecting automatically...");
                     Connect();
                 }
                 RefreshLobbyButtons();
-                yield return new WaitForSecondsRealtime(5f);
+                yield return new WaitForSecondsRealtime(UnityEngine.Random.Range(0.8f, 1.2f) * retry);
+                retry = Mathf.Min(60f, retry * 2f);
             }
         }
 
@@ -135,7 +169,8 @@ namespace Alzheimer.Client.UI
         private void Connect()
         {
             PlayerPrefs.SetString("Alzheimer.PlayerName", _name.text.Trim());
-            _network?.Connect(ServerUrl);
+            var configured = Resources.Load<TextAsset>("client-server");
+            _network?.Connect(configured != null ? configured.text.Trim() : ServerUrl);
         }
 
         private void CreateRoom()
@@ -180,7 +215,13 @@ namespace Alzheimer.Client.UI
         private void RefreshLobbyButtons()
         {
             var inRoom = _network?.Lobby != null;
-            var ready = _network != null && (_network.IsConnected || Application.platform != RuntimePlatform.Android);
+            var ready = _network != null && _network.Operation == LobbyOperation.Idle
+                && (_network.IsConnected || Application.platform != RuntimePlatform.Android);
+            if (_retryButton != null)
+            {
+                _retryButton.gameObject.SetActive(_network != null && !_network.IsConnected);
+                _retryButton.interactable = _network != null && !_network.IsConnecting;
+            }
             if (_createButton != null) _createButton.interactable = ready && !_lobbyPending && !inRoom;
             if (_joinButton != null) _joinButton.interactable = ready && !_lobbyPending && !inRoom;
             if (_leaveButton != null)
@@ -194,6 +235,7 @@ namespace Alzheimer.Client.UI
         {
             _lobbyPending = false;
             HandleStatus(message);
+            if (_network?.Lobby != null) HandleLobby(_network.Lobby);
             InformationPopup.Show(transform, "Unable to continue", message);
             RefreshLobbyButtons();
         }
@@ -253,8 +295,9 @@ namespace Alzheimer.Client.UI
 
         private void HandleMatchStarted(PublicGameViewV1 view)
         {
-            if (view != null)
+            if (view != null && !_navigating && _network?.HasCoherentState == true)
             {
+                _navigating = true;
                 _roomCode.DeactivateInputField();
                 _name.DeactivateInputField();
                 SceneManager.LoadScene("GameTable");
@@ -272,6 +315,8 @@ namespace Alzheimer.Client.UI
 
         private void StartMatch()
         {
+            if (_network?.Operation != LobbyOperation.Idle) return;
+            _startButton.interactable = false;
             _network?.StartMatch();
         }
 
@@ -345,6 +390,12 @@ namespace Alzheimer.Client.UI
             text.text = value;
             GameTheme.StyleText(text, fontSize >= 38 || name == "Label");
             text.fontSize = fontSize;
+            if (fontSize >= 38)
+            {
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = 18;
+                text.resizeTextMaxSize = fontSize;
+            }
             text.alignment = TextAnchor.MiddleCenter;
             text.color = GameTheme.Card;
             return text;

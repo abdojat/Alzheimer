@@ -508,3 +508,20 @@ menu corner, clear of decorative cards and room controls. Added Arabic control,
 validation, turn, countdown, result and settings-toggle translations.
 Validation: core smoke 1,869 assertions; Unity Play Mode 52 passed, zero failed,
 two opt-in skips. See docs/DEVELOPMENT_ROADMAP.md. No fresh APK/device check.
+# Android stabilization (2026-12-05)
+
+Android now accepts FinalPhase draw-pile clicks, dispatches argument-free
+RoomClosed events, applies rejected-command snapshots, and gates gameplay on
+coherent public/private projections. Connection loss and suspension retire the
+unsupported session; commands and lobby operations have correlation guards.
+Development and non-development release APK modes are explicit.
+
+See [the issue register and executed evidence](docs/ANDROID_STABILITY_AUDIT.md)
+and [the parity/acceptance matrix](docs/ANDROID_TEST_MATRIX.md). Full production
+stability acceptance, including the device multiplayer soak, remains open.
+
+Android v1.5.1 (version code 6) packages the stabilization fixes. Unity regressions:
+99 passed, 0 failed, 1 opt-in skip. Both APK modes built. The owner-stopped phone/
+deployed-browser run completed 19 scored rounds and 10 matches in 12 min 22 s;
+60-minute and broader production acceptance remain open. See the audit for
+artifact hashes, precise device evidence and remaining limits.

@@ -989,3 +989,38 @@ Release assets: `Alzheimer-v1.5.0-android-arm64.apk` (44,303,043 bytes) and
 `SHA256SUMS.txt`. A byte-identical APK was copied to
 `D:/Users/abdal/Desktop/Alzheimer-v1.5.0-android-arm64.apk`; SHA-256 comparison passed.
 No new physical-phone installation or gameplay validation was performed.
+### Android stabilization ? 2026-12-05
+
+Implemented coherent public/private projections, correlated commands and lobby
+operations, final-turn draw eligibility, zero-argument RoomClosed handling,
+bounded transport/queue operations, explicit suspension/session retirement,
+singleton/subscription/gesture cleanup, private reveal acknowledgment handling,
+Arabic glyph sizing and bounded diagnostic export. Rules, shared backend, web
+source, scenes and asset GUIDs are unchanged.
+
+Unity Play Mode: **99 passed, zero failed, one opt-in device skip**. This includes
+actual Unity table controls through real production-engine final-turn scoring,
+100 full menu/table/menu cycles, snapshot/response permutations, late reveals,
+clock fixtures and malformed projection bounds. Core smoke:1,869 assertions;
+server integration:259; web unit:44; browser end-to-end:9; web production build passed.
+
+The owner enabled OEM USB input security. Physical Android gameplay against a
+wire peer and then the deployed browser UI completed scored rounds, including
+Android final turns and RoomClosed cleanup. Android development diagnostics were
+exported by touch and retrieved. Arabic heading clipping was reproduced and fixed.
+Development/release build modes, symbols/checksums, build provenance and a manual
+licensed Windows CI workflow were added. Remote CI and production signing remain open.
+
+Final APK, focused device and soak results, exact commands and remaining acceptance
+are maintained in [ANDROID_STABILITY_AUDIT.md](ANDROID_STABILITY_AUDIT.md)
+and [ANDROID_TEST_MATRIX.md](ANDROID_TEST_MATRIX.md). Comprehensive production
+acceptance remains open; focused checks do not prove an APK is crash-free.
+
+Android v1.5.1 release packaging: version 1.5.1/code 6. Both stabilization APK modes
+built; the release APK is repackaged with the new patch version. The owner stopped
+the physical deployed-browser soak after 12 min 22 s: 19 scored rounds, 10 matches,
+12 native final draws, Jack/Queen, penalties and server ability expirations.
+No matching fatal/ANR/managed-error entries were found in captured app logcat.
+The 60-minute criterion and broader acceptance remain open. See the audit for
+exact hashes and build provenance. An idle-menu disconnect notice is a known
+minor presentation defect. Publication was explicitly authorized by the owner.
