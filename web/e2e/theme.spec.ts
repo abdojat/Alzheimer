@@ -10,7 +10,11 @@ for (const theme of ["light", "dark"]) {
         await expect(button).toHaveCSS("background-color", "rgb(191, 196, 174)");
         await expect(button).toHaveCSS("color", "rgb(56, 70, 62)");
         await page.evaluate(() => document.fonts.ready);
-        expect(await page.evaluate(() => document.fonts.check('16px "Lilita One"') && document.fonts.check('16px Nunito'))).toBe(true);
+        expect(await page.evaluate(() =>
+            document.fonts.check('700 16px Fredoka', 'GAME')
+            && document.fonts.check('400 16px "DM Sans"', 'Body text')
+        )).toBe(true);
+        expect(await button.evaluate(element => getComputedStyle(element).fontWeight)).toBe("600");
         await expect(button).toHaveCSS("border-radius", "999px");
         await page.getByLabel("Your name").fill("Theme check");
         await expect(button).toBeEnabled();
@@ -47,7 +51,13 @@ test("Arabic local typography and reduced motion survive mobile settings navigat
     await page.goto("/ar");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await page.evaluate(() => document.fonts.ready);
-    expect(await page.evaluate(() => document.fonts.check('16px "Baloo Bhaijaan 2"'))).toBe(true);
+    expect(await page.evaluate(() =>
+        document.fonts.check('700 16px "Playpen Sans Arabic"', 'مرحبا')
+        && document.fonts.check('500 16px "Playpen Sans Arabic"', 'مرحبا')
+    )).toBe(true);
+    expect(await page.locator(".brand").first().evaluate(element =>
+        getComputedStyle(element).fontFamily
+    )).toContain('"Playpen Sans Arabic"');
     const duration = await page.locator(".hero-art img").evaluate(el => getComputedStyle(el).animationDuration);
     expect(parseFloat(duration)).toBeLessThan(.001);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -22,8 +22,9 @@ namespace Alzheimer.Client.UI
             {
                 var label = RoundTableLayout.Label(row.transform, "Column" + i, 23);
                 label.color = GameTheme.Ink;
-                GameTheme.StyleText(label, i > 0);
-                label.text = values[i]; label.fontStyle = header ? FontStyle.Bold : FontStyle.Normal;
+                GameTheme.StyleText(label, true, header || i > 0 ? TypographyWeight.Bold : TypographyWeight.Medium);
+                label.text = values[i];
+                label.fontStyle = FontStyle.Normal;
                 label.alignment = i == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
                 label.gameObject.AddComponent<LayoutElement>().flexibleWidth = i == 0 ? 2f : 1f;
                 label.GetComponent<LayoutElement>().minWidth = 0;
@@ -35,6 +36,7 @@ namespace Alzheimer.Client.UI
             System.Func<Alzheimer.Client.Networking.CardViewV1, string> format)
         {
             var title = RoundTableLayout.Label(parent, "RevealedHandPlayer", 24);
+            GameTheme.StyleText(title, true, TypographyWeight.Medium);
             title.text = player + (cards == null ? " ? not provided" : cards.Length == 0 ? " ? empty hand" : "");
             title.gameObject.AddComponent<LayoutElement>().preferredHeight = 36f;
             if (cards == null) return;

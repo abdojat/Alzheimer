@@ -16,7 +16,7 @@ export default async function Layout({
     return (
         <NextIntlClientProvider locale={locale} messages={await getMessages()}>
             <AppProviders>
-                <div dir={locale === "ar" ? "rtl" : "ltr"}>
+                <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
                     <Shell />
                     {children}
                 </div>

@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 4a527228c525df046810eb98550b2fe1
+guid: 7ec5d82ae24d97f4585d932f39d1a255
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,14 +9,14 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Nunito
+  - DM Sans
   fallbackFontReferences: []
-  customCharacters: 
+  customCharacters:
   fontRenderingMode: 0
   ascentCalculationMode: 1
   useLegacyBoundsCalculation: 0
   shouldRoundAdvanceValue: 1
   subsetRecipes: []
-  userData: 
-  assetBundleName: 
-  assetBundleVariant: 
+  userData:
+  assetBundleName:
+  assetBundleVariant:

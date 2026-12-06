@@ -3,6 +3,14 @@ using UnityEngine.UI;
 
 namespace Alzheimer.Client.UI
 {
+    public enum TypographyWeight
+    {
+        Regular = 400,
+        Medium = 500,
+        SemiBold = 600,
+        Bold = 700
+    }
+
     // Party-paper tokens, mirrored in web/src/index.css. No game state belongs here.
     public static class GameTheme
     {
@@ -20,22 +28,95 @@ namespace Alzheimer.Client.UI
         public static readonly Color Disabled = new Color32(0xBF, 0xC4, 0xAE, 255);
         public static readonly Color DisabledText = new Color32(0x38, 0x46, 0x3E, 255);
         public static readonly Color DangerInk = new Color32(0xA1, 0x2B, 0x08, 255);
-        private static Font _display, _body, _arabic;
-        public static Font DisplayFont => _display != null ? _display : (_display = Resources.Load<Font>("Fonts/LilitaOne"));
-        public static Font BodyFont => _body != null ? _body : (_body = Resources.Load<Font>("Fonts/Nunito"));
-        public static Font ArabicFont => _arabic != null ? _arabic : (_arabic = Resources.Load<Font>("Fonts/BalooBhaijaan2"));
+        private static readonly System.Collections.Generic.Dictionary<string, Font> FontCache =
+            new System.Collections.Generic.Dictionary<string, Font>();
+        private static Font _symbolFont, _systemArabicFont;
+        private static bool _systemArabicFontLoaded;
+        public static Font DisplayFont => FontFor("", true, TypographyWeight.Bold);
+        public static Font ButtonFont => FontFor("", true, TypographyWeight.SemiBold);
+        public static Font PlayerNameFont => FontFor("", true, TypographyWeight.Medium);
+        public static Font ScoreFont => FontFor("", true, TypographyWeight.Bold);
+        public static Font BodyFont => FontFor("", false, TypographyWeight.Regular);
+        public static Font InputFont => FontFor("", false, TypographyWeight.Medium);
+        public static Font ArabicFont => FontFor("\u0645", false, TypographyWeight.Regular);
         // Suit symbols are absent from the display fonts; retain the proven symbol font.
-        public static Font SymbolFont => Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        public static Font FontFor(string value, bool display = false)
+        public static Font SymbolFont => _symbolFont != null ? _symbolFont : (_symbolFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
+        public static Font FontFor(string value, bool display = false, TypographyWeight? weight = null)
         {
-                foreach (var c in value ?? "") if (c >= '\u0600' && c <= '\u06ff') return ArabicFont ?? BodyFont ?? SymbolFont;
-            return display ? DisplayFont : BodyFont;
+            var requestedWeight = weight ?? (display ? TypographyWeight.SemiBold : TypographyWeight.Regular);
+            if (ContainsArabic(value))
+            {
+                var arabic = LoadFont("PlaypenSansArabic", requestedWeight)
+                    ?? LoadFont("PlaypenSansArabic", TypographyWeight.Regular)
+                    ?? SystemArabicFont
+                    ?? SymbolFont;
+                return arabic;
+            }
+
+            var family = display ? "Fredoka" : "DMSans";
+            var font = LoadFont(family, requestedWeight);
+            if (font != null) return font;
+            font = display
+                ? LoadFont("Fredoka", TypographyWeight.SemiBold) ?? LoadFont("DMSans", TypographyWeight.Regular)
+                : LoadFont("DMSans", TypographyWeight.Regular) ?? LoadFont("Fredoka", TypographyWeight.SemiBold);
+            return font ?? SymbolFont;
         }
-        public static void StyleText(Text text, bool display = false)
+
+        public static void StyleText(Text text, bool display = false, TypographyWeight? weight = null)
         {
             var typography = text.GetComponent<PartyTextTypography>() ?? text.gameObject.AddComponent<PartyTextTypography>();
-            typography.Display = display; typography.Refresh();
+            typography.Display = display;
+            typography.Weight = weight ?? (display ? TypographyWeight.SemiBold : TypographyWeight.Regular);
+            typography.Refresh();
         }
+
+        private static Font LoadFont(string family, TypographyWeight weight)
+        {
+            var suffix = weight == TypographyWeight.Bold ? "Bold"
+                : weight == TypographyWeight.SemiBold ? "SemiBold"
+                : weight == TypographyWeight.Medium ? "Medium"
+                : "Regular";
+            var key = family + "-" + suffix;
+            if (FontCache.TryGetValue(key, out var cached)) return cached;
+            var loaded = Resources.Load<Font>("Fonts/" + key);
+            FontCache.Add(key, loaded);
+            return loaded;
+        }
+
+        private static Font SystemArabicFont
+        {
+            get
+            {
+                if (!_systemArabicFontLoaded)
+                {
+                    _systemArabicFontLoaded = true;
+                    _systemArabicFont = Font.CreateDynamicFontFromOSFont(
+                        new[] { "Noto Naskh Arabic UI", "Noto Naskh Arabic", "Arial" }, 30);
+                }
+                return _systemArabicFont;
+            }
+        }
+
+        private static bool ContainsArabic(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return false;
+            for (var i = 0; i < value.Length; i++)
+            {
+                int codePoint = value[i];
+                if (char.IsHighSurrogate(value[i]) && i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]))
+                    codePoint = char.ConvertToUtf32(value[i], value[++i]);
+                if ((codePoint >= 0x0600 && codePoint <= 0x06FF)
+                    || (codePoint >= 0x0750 && codePoint <= 0x077F)
+                    || (codePoint >= 0x0870 && codePoint <= 0x089F)
+                    || (codePoint >= 0x08A0 && codePoint <= 0x08FF)
+                    || (codePoint >= 0xFB50 && codePoint <= 0xFDFF)
+                    || (codePoint >= 0xFE70 && codePoint <= 0xFEFF)
+                    || (codePoint >= 0x1EE00 && codePoint <= 0x1EEFF))
+                    return true;
+            }
+            return false;
+        }
+
         public static Color Alpha(Color color, float alpha) { color.a = alpha; return color; }
 
         private static Sprite _pill, _paper;

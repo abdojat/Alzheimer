@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 14c4f10c872bb484e82bbccda4f7272a
+guid: c94d2d0cffc24db4295a93f9efde0b1e
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,14 +9,14 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Baloo Bhaijaan 2
+  - Playpen Sans Arabic
   fallbackFontReferences: []
-  customCharacters: 
+  customCharacters:
   fontRenderingMode: 0
   ascentCalculationMode: 1
   useLegacyBoundsCalculation: 0
   shouldRoundAdvanceValue: 1
   subsetRecipes: []
-  userData: 
-  assetBundleName: 
-  assetBundleVariant: 
+  userData:
+  assetBundleName:
+  assetBundleVariant:
