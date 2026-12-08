@@ -2,9 +2,9 @@
 
 ## v1.6.0 stability and reconnection slice - 2026-12-09
 
-The approved `feature/new-typography` branch was merged into `main` and the
-`feature/v1.6.0-stability-reconnection` branch was created. Initial server,
-browser and Android reconnection source is implemented, but the complete
+The approved `feature/new-typography` branch and
+`feature/v1.6.0-stability-reconnection` branch are merged into `main`. Initial
+server, browser and Android reconnection source is implemented, but the complete
 v1.6.0 acceptance milestone is not finished.
 
 Implemented and automatically verified:
@@ -35,6 +35,19 @@ Executed validation:
 - Playwright: 8 of 9 passed in the full run; the old disconnect test was corrected
   and the targeted ordinary-turn game spec passed both scenarios afterward.
 - Unity generated C# solution build: passed with zero errors.
+- Core smoke and SignalR integration were rerun after merging: 1,869 and 265
+  assertions passed, respectively. Web typecheck and all 44 unit tests passed.
+- Unity 6000.6.10f1 Release build produced an ARM64 IL2CPP APK. The first build
+  attempt stopped after an LLVM out-of-memory error; an incremental retry passed.
+  `aapt` confirmed package `com.yourstudio.alzheimer`, version 1.6.0/code 7,
+  min SDK 26 and ARM64; `apksigner verify` passed.
+- The APK installed and launched on the connected 2502FRA65G Android phone.
+  Package version 1.6.0/code 7 and the resumed Unity activity were confirmed.
+  This is startup evidence only, not reconnect/recovery gameplay acceptance.
+- APK SHA-256:
+  `5e7ef7f243016f1ffd17c10622d1a2e4e85613e02c4089afe45df34da4e48df4`.
+- This is a prerelease candidate. GitHub prerelease publication is pending
+  GitHub CLI authentication.
 
 Pending rather than passed:
 
@@ -45,8 +58,8 @@ Pending rather than passed:
 - Command retry reconciliation, 60-minute mixed-platform soak and 60-minute
   Android device stability evidence.
 - Deterministic poor-network fault matrix and real proxy measurements.
-- Fresh Unity Play Mode run, Android ARM64 IL2CPP APK, install/launch and
-  physical reconnection acceptance.
+- Fresh Unity Play Mode run and physical reconnection/process-termination
+  acceptance.
 
 In-memory reconnection survives disconnects and process restarts only while the
 server process remains alive. It does not survive a complete server restart.

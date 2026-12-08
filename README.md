@@ -1,3 +1,9 @@
+v1.6.0 prerelease candidate (2026-12-09): reconnect support is merged into
+`main`; Android version 1.6.0/code 7 was built, installed and launched on the
+connected phone. GitHub prerelease publication is pending authentication.
+Physical reconnection, process-termination and longer stability acceptance remain
+open; see the [roadmap and validation status](docs/DEVELOPMENT_ROADMAP.md).
+
 Release v1.5.0 (2026-12-05): Android now includes web-style ranked results,
 winner highlights, host rematches, King-swap feedback, menu settings and bilingual
 quick-start help. Android version code 5. Download the ARM64 development APK and
