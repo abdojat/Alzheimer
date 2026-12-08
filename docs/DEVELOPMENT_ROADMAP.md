@@ -1,5 +1,49 @@
 # Alzheimer — implementation roadmap and verified status
 
+## v1.6.1 Android prerelease - 2026-12-09
+
+The Arabic RTL/bidirectional rendering correction and the previously merged
+`feature/new-typography` and `feature/v1.6.0-stability-reconnection` work are on
+`main`. Source changes are in commit
+[5fb81f15494c](https://github.com/abdojat/Alzheimer/commit/5fb81f15494c).
+This is a prerelease, not a claim that reconnect or gameplay acceptance is
+complete.
+
+Validation and delivery:
+
+- Core smoke: `dotnet run --project tests/Alzheimer.SmokeTests` passed all 1,869
+  assertions.
+- In `web/`, `npm run typecheck` passed, `npm test -- --reporter=dot` passed all
+  44 tests, and `npm run test:e2e` passed all nine scenarios.
+- Unity 6000.6.10f1 focused `ClientLanguageTests`: 5 passed, zero failed.
+- Full Unity Play Mode: 103 tests, 99 passed, 1 failed, and 3 skipped. The
+  existing failure is
+  `SceneBootstrapPlayModeTests.SuspensionRetiresMembershipAndOldGenerationCallbacks`;
+  it expected a null lobby after suspension but received a `LobbySnapshotV1`.
+  This known stability issue remains unresolved; no reconnection code was
+  changed for the RTL correction.
+- `git diff --check` passed.
+- Release build command:
+  `client/Alzheimer.Client/build-android.ps1 -UnityExe "C:\Program Files\Unity\Hub\Editor\6000.6.10f1\Editor\Unity.exe" -Interactive -BuildMode Release -ServerUrl "https://alzheimer-server.onrender.com"`.
+  Unity produced a fresh ARM64 IL2CPP APK, 35,026,031 bytes, package
+  `com.yourstudio.alzheimer`, version 1.6.1/code 8, min SDK 26 and target SDK 36.
+  `aapt` confirmed ARM64, Internet/Vibrate permissions, landscape orientation
+  and cleartext disabled; `apksigner verify` passed using APK Signature Scheme
+  v2. This does not establish Play Store signing/readiness.
+- APK SHA-256:
+  `D076E6904CCB4F4A8E5BCB8C9EF27223AED267AB43CFE323567149EEE0B8CB45`.
+  Installed successfully on the connected 2502FRA65G phone; Android reported
+  version 1.6.1/code 8 and UnityPlayerActivity was resumed. The APK was copied to
+  `D:/Users/abdal/Desktop/Alzheimer-v1.6.1-android-arm64.apk`, with a checksum
+  file at `D:/Users/abdal/Desktop/Alzheimer-v1.6.1-SHA256SUMS.txt`.
+- GitHub release target:
+  [v1.6.1 prerelease](https://github.com/abdojat/Alzheimer/releases/tag/v1.6.1).
+
+Still pending: all-green Unity Play Mode, physical Arabic layout/touch acceptance,
+reconnection and process-termination acceptance, longer stability testing, and
+production/Play Store signing. Phone installation verifies install and startup
+only, not gameplay or visual acceptance.
+
 ## v1.6.0 stability and reconnection slice - 2026-12-09
 
 The approved `feature/new-typography` branch and

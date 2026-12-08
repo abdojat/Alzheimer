@@ -1,3 +1,11 @@
+v1.6.1 prerelease (2026-12-09): Arabic RTL/bidirectional rendering fixes and
+the merged v1.6.0 reconnection work are included. Android version 1.6.1/code 8
+was built and installed/launched on the connected phone. Download the
+[ARM64 APK and checksum](https://github.com/abdojat/Alzheimer/releases/tag/v1.6.1).
+The Unity suite still has one unrelated stability-test failure; physical Arabic
+layout, reconnection and process-termination acceptance remain open. See the
+[roadmap and validation status](docs/DEVELOPMENT_ROADMAP.md).
+
 v1.6.0 prerelease (2026-12-09): reconnect support is merged into `main`;
 Android version 1.6.0/code 7 was built, installed and launched on the connected
 phone. Download the [ARM64 APK and checksum](https://github.com/abdojat/Alzheimer/releases/tag/v1.6.0).
