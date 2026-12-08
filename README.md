@@ -1,6 +1,6 @@
-v1.6.0 prerelease candidate (2026-12-09): reconnect support is merged into
-`main`; Android version 1.6.0/code 7 was built, installed and launched on the
-connected phone. GitHub prerelease publication is pending authentication.
+v1.6.0 prerelease (2026-12-09): reconnect support is merged into `main`;
+Android version 1.6.0/code 7 was built, installed and launched on the connected
+phone. Download the [ARM64 APK and checksum](https://github.com/abdojat/Alzheimer/releases/tag/v1.6.0).
 Physical reconnection, process-termination and longer stability acceptance remain
 open; see the [roadmap and validation status](docs/DEVELOPMENT_ROADMAP.md).
 

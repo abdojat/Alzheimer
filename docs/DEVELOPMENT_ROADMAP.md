@@ -46,8 +46,8 @@ Executed validation:
   This is startup evidence only, not reconnect/recovery gameplay acceptance.
 - APK SHA-256:
   `5e7ef7f243016f1ffd17c10622d1a2e4e85613e02c4089afe45df34da4e48df4`.
-- This is a prerelease candidate. GitHub prerelease publication is pending
-  GitHub CLI authentication.
+- Published as the [v1.6.0 GitHub prerelease](https://github.com/abdojat/Alzheimer/releases/tag/v1.6.0)
+  with the ARM64 APK and SHA-256 checksum assets.
 
 Pending rather than passed:
 
