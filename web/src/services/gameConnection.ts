@@ -13,12 +13,50 @@ import {
     type LobbySnapshot,
     type PrivateUpdate,
     type PublicUpdate,
+    type ReconnectSessionResponse,
 } from "@/types/protocol";
+
+const reconnectStorageKey = "alzheimer.reconnect.v1";
+interface ReconnectCredential {
+    roomCode: string;
+    playerId: string;
+    reconnectToken: string;
+}
 export class GameConnection {
     private hub: HubConnection | null = null;
     private starting: Promise<void> | null = null;
     private busy = false;
+    private recovery: Promise<boolean> | null = null;
     private generation = 0;
+    private readCredential(): ReconnectCredential | null {
+        if (typeof sessionStorage === "undefined") return null;
+        try {
+            const value = JSON.parse(sessionStorage.getItem(reconnectStorageKey) ?? "null");
+            if (
+                value &&
+                typeof value.roomCode === "string" &&
+                typeof value.playerId === "string" &&
+                typeof value.reconnectToken === "string"
+            ) return value as ReconnectCredential;
+        } catch {}
+        return null;
+    }
+    readCredentialPublic(): ReconnectCredential | null {
+        return this.readCredential();
+    }
+    private writeCredential(credential: ReconnectCredential | null) {
+        if (typeof sessionStorage === "undefined") return;
+        if (credential) sessionStorage.setItem(reconnectStorageKey, JSON.stringify(credential));
+        else sessionStorage.removeItem(reconnectStorageKey);
+    }
+    private saveRoomCredential(room: LobbySnapshot) {
+        if (!room.localPlayerId || !room.reconnectToken) return;
+        this.writeCredential({
+            roomCode: room.code,
+            playerId: room.localPlayerId,
+            reconnectToken: room.reconnectToken,
+        });
+    }
     async connect() {
         if (this.starting) return this.starting;
         if (this.hub?.state === "Connected") return;
@@ -36,7 +74,10 @@ export class GameConnection {
                 if (current()) s.getState().setRoom(room);
             });
             hub.on("RoomClosed", () => {
-                if (current()) s.getState().clearRoom("RoomClosed");
+                if (current()) {
+                    s.getState().clearRoom("RoomClosed");
+                    this.writeCredential(null);
+                }
             });
             for (const event of ["MatchStartedV1", "GameStateUpdatedV1"])
                 hub.on(event, (u: PublicUpdate) => {
@@ -47,8 +88,13 @@ export class GameConnection {
             });
             hub.onclose(() => {
                 if (current()) {
-                    s.getState().clearRoom("ConnectionLost");
-                    s.setState({ status: "lost" });
+                    if (this.readCredential()) {
+                        s.setState({ status: "reconnecting", error: null });
+                        void this.recover();
+                    } else {
+                        s.getState().clearRoom("ConnectionLost");
+                        s.setState({ status: "lost" });
+                    }
                 }
             });
             this.starting = hub.start().then(() => {
@@ -96,30 +142,26 @@ export class GameConnection {
     create(deckCount: number, maxPlayers: number, name: string) {
         return this.exclusive(async () => {
             await this.connect();
-            useGameStore
-                .getState()
-                .setRoom(
-                    await this.invoke(
-                        "CreateRoom",
-                        deckCount,
-                        maxPlayers,
-                        name.trim(),
-                    ),
-                );
+            const room = await this.invoke(
+                "CreateRoom",
+                deckCount,
+                maxPlayers,
+                name.trim(),
+            );
+            this.saveRoomCredential(room);
+            useGameStore.getState().setRoom(room);
         });
     }
     join(code: string, name: string) {
         return this.exclusive(async () => {
             await this.connect();
-            useGameStore
-                .getState()
-                .setRoom(
-                    await this.invoke(
-                        "JoinRoom",
-                        code.trim(),
-                        name.trim(),
-                    ),
-                );
+            const room = await this.invoke(
+                "JoinRoom",
+                code.trim(),
+                name.trim(),
+            );
+            this.saveRoomCredential(room);
+            useGameStore.getState().setRoom(room);
         });
     }
     leave() {
@@ -127,6 +169,7 @@ export class GameConnection {
             try {
                 await this.invoke("LeaveRoom");
             } finally {
+                this.writeCredential(null);
                 useGameStore.getState().clearRoom();
             }
         });
@@ -197,14 +240,104 @@ export class GameConnection {
             return response;
         });
     }
+    recover(): Promise<boolean> {
+        if (this.recovery) return this.recovery;
+        this.recovery = (async () => {
+            const credential = this.readCredential();
+            if (!credential) {
+                useGameStore.setState({ status: "lost" });
+                return false;
+            }
+
+            for (let attempt = 0; attempt < 12; attempt++) {
+                try {
+                    await this.connect();
+                    const response: ReconnectSessionResponse = await this.invoke(
+                        "ResumeSessionV1",
+                        {
+                            protocolVersion: 1,
+                            roomCode: credential.roomCode,
+                            playerId: credential.playerId,
+                            reconnectToken: credential.reconnectToken,
+                        },
+                    );
+                    if (!response.accepted) {
+                        if (response.errorCode === "SessionExpired") {
+                            this.writeCredential(null);
+                            useGameStore.setState({ status: "expired" });
+                        } else if (response.errorCode === "AlreadyConnected") {
+                            useGameStore.setState({ status: "reconnecting" });
+                        } else {
+                            useGameStore.setState({
+                                status: "failed",
+                                error: response.errorCode ?? "ReconnectionFailed",
+                            });
+                        }
+                        return false;
+                    }
+                    if (response.reconnectToken) {
+                        credential.reconnectToken = response.reconnectToken;
+                        this.writeCredential(credential);
+                    }
+                    if (response.lobby) useGameStore.getState().setRoom(response.lobby);
+                    if (response.publicView && response.stateSequence !== null) {
+                        useGameStore.getState().applyPublic({
+                            protocolVersion: 1,
+                            sequence: response.stateSequence,
+                            view: response.publicView,
+                            events: [],
+                            presentation: null,
+                        });
+                    }
+                    if (response.privateView && response.stateSequence !== null) {
+                        useGameStore.getState().applyPrivate({
+                            protocolVersion: 1,
+                            sequence: response.stateSequence,
+                            view: response.privateView,
+                        });
+                    }
+                    useGameStore.setState({
+                        status: "connected",
+                        error: null,
+                        notice: "Connection restored",
+                    });
+                    return true;
+                } catch {
+                    useGameStore.setState({ status: "reconnecting" });
+                }
+                const delay = Math.min(10000, 500 * 2 ** attempt);
+                await new Promise((resolve) => setTimeout(resolve, delay));
+            }
+            useGameStore.setState({
+                status: "failed",
+                error: "ReconnectionFailed",
+            });
+            return false;
+        })().finally(() => {
+            this.recovery = null;
+        });
+        return this.recovery;
+    }
     async disconnect() {
         ++this.generation;
         const hub = this.hub;
         this.hub = null;
         if (hub) await hub.stop();
+        this.writeCredential(null);
         useGameStore.getState().clearRoom();
         useGameStore.setState({ status: "idle" });
     }
 }
-// App lifetime, never tied to a route/component effect cleanup. No automatic reconnect.
+// App lifetime, never tied to a route/component effect cleanup.
 export const gameConnection = new GameConnection();
+
+if (typeof window !== "undefined") {
+    window.setTimeout(() => {
+        if (gameConnection.readCredentialPublic()) void gameConnection.recover();
+    }, 0);
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible"
+            && gameConnection.readCredentialPublic())
+            void gameConnection.recover();
+    });
+}

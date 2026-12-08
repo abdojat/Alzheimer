@@ -85,6 +85,8 @@ namespace Alzheimer.Client.Networking
         [JsonProperty("playerId")] public string PlayerId;
         [JsonProperty("displayName")] public string DisplayName;
         [JsonProperty("isHost")] public bool IsHost;
+        [JsonProperty("isConnected")] public bool IsConnected = true;
+        [JsonProperty("connectionGeneration")] public int ConnectionGeneration;
     }
 
     [Serializable]
@@ -95,6 +97,35 @@ namespace Alzheimer.Client.Networking
         [JsonProperty("maxPlayers")] public int MaxPlayers;
         [JsonProperty("players")] public LobbyPlayerV1[] Players;
         [JsonProperty("localPlayerId")] public string LocalPlayerId;
+        [JsonProperty("reconnectToken")] public string ReconnectToken;
+        [JsonProperty("matchId")] public string MatchId;
+        [JsonProperty("isPaused")] public bool IsPaused;
+        [JsonProperty("recoveryDeadlineUtc")] public DateTimeOffset? RecoveryDeadlineUtc;
+        [JsonProperty("updateSequence")] public long UpdateSequence;
+    }
+
+    [Serializable]
+    public sealed class ReconnectSessionRequestV1
+    {
+        [JsonProperty("protocolVersion")] public int ProtocolVersion = 1;
+        [JsonProperty("roomCode")] public string RoomCode;
+        [JsonProperty("playerId")] public string PlayerId;
+        [JsonProperty("reconnectToken")] public string ReconnectToken;
+    }
+
+    [Serializable]
+    public sealed class ReconnectSessionResponseV1
+    {
+        [JsonProperty("protocolVersion")] public int ProtocolVersion;
+        [JsonProperty("accepted")] public bool Accepted;
+        [JsonProperty("errorCode")] public string ErrorCode;
+        [JsonProperty("reconnectToken")] public string ReconnectToken;
+        [JsonProperty("lobby")] public LobbySnapshotV1 Lobby;
+        [JsonProperty("publicView")] public PublicGameViewV1 PublicView;
+        [JsonProperty("privateView")] public PlayerGameViewV1 PrivateView;
+        [JsonProperty("matchId")] public string MatchId;
+        [JsonProperty("stateSequence")] public long? StateSequence;
+        [JsonProperty("recoveryDeadlineUtc")] public DateTimeOffset? RecoveryDeadlineUtc;
     }
 
     [Serializable]

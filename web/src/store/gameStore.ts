@@ -16,7 +16,9 @@ export type ConnectionStatus =
     | "connecting"
     | "connected"
     | "failed"
-    | "lost";
+    | "lost"
+    | "reconnecting"
+    | "expired";
 export interface Reveal {
     cards: Record<number, Card>;
     until: number;

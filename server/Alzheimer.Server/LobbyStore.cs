@@ -1,16 +1,27 @@
 ﻿using Alzheimer.Core;
 using System.Security.Cryptography;
 using System.Globalization;
+using System.Text;
 
 namespace Alzheimer.Server;
 
-public sealed record LobbyPlayer(string PlayerId, string DisplayName, bool IsHost);
+public sealed record LobbyPlayer(
+    string PlayerId,
+    string DisplayName,
+    bool IsHost,
+    bool IsConnected = true,
+    int ConnectionGeneration = 0);
 public sealed record LobbySnapshot(
     string Code,
     int DeckCount,
     int MaxPlayers,
     IReadOnlyList<LobbyPlayer> Players,
-    string? LocalPlayerId = null);
+    string? LocalPlayerId = null,
+    string? ReconnectToken = null,
+    string? MatchId = null,
+    bool IsPaused = false,
+    DateTimeOffset? RecoveryDeadlineUtc = null,
+    long UpdateSequence = 0);
 
 internal sealed class Lobby
 {
@@ -20,6 +31,11 @@ internal sealed class Lobby
     public required string HostPlayerId { get; set; }
     public SemaphoreSlim ActionGate { get; } = new(1, 1);
     public AlzheimerRoundEngine? Engine { get; set; }
+    public Guid? MatchId { get; set; }
+    public bool IsPaused { get; set; }
+    public DateTimeOffset? PauseStartedUtc { get; set; }
+    public DateTimeOffset? RecoveryDeadlineUtc { get; set; }
+    public Queue<DateTimeOffset> ResumeAttempts { get; } = new();
     public HashSet<(string PlayerId, Guid CommandId)> ProcessedCommandIds { get; } = new();
     public long UpdateSequence { get; set; }
 
@@ -27,28 +43,64 @@ internal sealed class Lobby
         Code,
         Settings.DeckCount,
         Settings.MaxPlayers,
-        Players.Select(p => new LobbyPlayer(p.PlayerId, p.DisplayName, p.PlayerId == HostPlayerId)).ToArray(),
-        localPlayerId);
+        Players.Select(p => new LobbyPlayer(
+            p.PlayerId,
+            p.DisplayName,
+            p.PlayerId == HostPlayerId,
+            p.IsConnected,
+            p.ConnectionGeneration)).ToArray(),
+        localPlayerId,
+        null,
+        MatchId?.ToString("N"),
+        IsPaused,
+        RecoveryDeadlineUtc,
+        UpdateSequence);
 }
 
-internal sealed record RoomPlayer(string ConnectionId, string PlayerId, string DisplayName);
+internal sealed class RoomPlayer
+{
+    public required string? ConnectionId { get; set; }
+    public required string PlayerId { get; init; }
+    public required string DisplayName { get; init; }
+    public bool IsConnected { get; set; } = true;
+    public int ConnectionGeneration { get; set; }
+    public byte[] ReconnectTokenHash { get; set; } = Array.Empty<byte>();
+    public byte[] PreviousReconnectTokenHash { get; set; } = Array.Empty<byte>();
+    public DateTimeOffset ReconnectTokenExpiresUtc { get; set; }
+    public DateTimeOffset PreviousReconnectTokenExpiresUtc { get; set; }
+    public DateTimeOffset? DisconnectedUtc { get; set; }
+}
 internal sealed record LeaveRoomResult(
     string Code,
     LobbySnapshot? Snapshot,
+    IReadOnlyList<string> ConnectionIdsToRemove);
+
+internal sealed record DisconnectResult(
+    string Code,
+    LobbySnapshot? Snapshot,
+    IReadOnlyList<string> ConnectionIdsToRemove,
+    bool ActiveMatchPreserved);
+
+internal sealed record RecoveryTimeoutResult(
+    string Code,
     IReadOnlyList<string> ConnectionIdsToRemove);
 
 public sealed class LobbyStore
 {
     private readonly IGameClock _clock;
     private readonly Func<Random> _randomFactory;
+    private readonly TimeSpan _recoveryGrace;
     private readonly object _sync = new();
     private readonly Dictionary<string, Lobby> _rooms = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Lobby> _roomsByConnection = new(StringComparer.Ordinal);
 
-    public LobbyStore(IGameClock clock, Func<Random>? randomFactory = null)
+    public LobbyStore(IGameClock clock, Func<Random>? randomFactory = null, TimeSpan? recoveryGrace = null)
     {
         _clock = clock;
         _randomFactory = randomFactory ?? (() => new Random());
+        _recoveryGrace = recoveryGrace is { } grace && grace > TimeSpan.Zero
+            ? grace
+            : TimeSpan.FromSeconds(90);
     }
 
     private static string NormalizeName(string name) =>
@@ -72,10 +124,11 @@ public sealed class LobbyStore
             while (_rooms.ContainsKey(code));
             var playerId = Guid.NewGuid().ToString("N");
             var room = new Lobby { Code = code, Settings = settings, HostPlayerId = playerId };
-            room.Players.Add(new RoomPlayer(connectionId, playerId, name));
+            var reconnectToken = IssueReconnectToken(room, null, playerId, name, connectionId);
+            room.Players.Add(reconnectToken.Player);
             _rooms.Add(code, room);
             _roomsByConnection.Add(connectionId, room);
-            return room.Snapshot(playerId);
+            return room.Snapshot(playerId) with { ReconnectToken = reconnectToken.Token };
         }
     }
 
@@ -109,9 +162,129 @@ public sealed class LobbyStore
                 if (room.Players.Count >= room.Settings.MaxPlayers)
                     throw new InvalidOperationException("Room is full.");
                 var playerId = Guid.NewGuid().ToString("N");
-                room.Players.Add(new RoomPlayer(connectionId, playerId, name));
+                var reconnectToken = IssueReconnectToken(room, null, playerId, name, connectionId);
+                room.Players.Add(reconnectToken.Player);
                 _roomsByConnection.Add(connectionId, room);
-                return room.Snapshot(playerId);
+                return room.Snapshot(playerId) with { ReconnectToken = reconnectToken.Token };
+            }
+        }
+        finally
+        {
+            room.ActionGate.Release();
+        }
+    }
+
+    internal async Task<(ReconnectSessionResponseV1 Response, GameStateUpdateBundle? Update)> ResumeSessionAsync(
+        string connectionId,
+        ReconnectSessionRequestV1 request)
+    {
+        if (request.ProtocolVersion != 1
+            || string.IsNullOrWhiteSpace(request.RoomCode)
+            || request.RoomCode.Length != 6
+            || string.IsNullOrWhiteSpace(request.PlayerId)
+            || string.IsNullOrWhiteSpace(request.ReconnectToken)
+            || request.ReconnectToken.Length > 128)
+        {
+            return (new ReconnectSessionResponseV1(
+                1, false, "InvalidReconnectRequest", null, null, null, null, null, null, null), null);
+        }
+
+        Lobby? room;
+        lock (_sync)
+            _rooms.TryGetValue(request.RoomCode, out room);
+        if (room is null)
+            return (new ReconnectSessionResponseV1(
+                1, false, "SessionExpired", null, null, null, null, null, null, null), null);
+
+        await room.ActionGate.WaitAsync();
+        try
+        {
+            lock (_sync)
+            {
+                if (!_rooms.TryGetValue(request.RoomCode, out var currentRoom) || !ReferenceEquals(room, currentRoom))
+                    return (new ReconnectSessionResponseV1(
+                        1, false, "SessionExpired", null, null, null, null, null, null, null), null);
+                if (room.Engine is null || room.MatchId is null)
+                    return (new ReconnectSessionResponseV1(
+                        1, false, "SessionExpired", null, null, null, null, null, null, null), null);
+
+                var now = _clock.UtcNow.ToUniversalTime();
+                while (room.ResumeAttempts.Count > 0
+                    && now - room.ResumeAttempts.Peek() > TimeSpan.FromMinutes(1))
+                    room.ResumeAttempts.Dequeue();
+                if (room.ResumeAttempts.Count >= 5)
+                    return (new ReconnectSessionResponseV1(
+                        1, false, "ReconnectRateLimited", null, null, null, null, null, null, null), null);
+                room.ResumeAttempts.Enqueue(now);
+
+                var player = room.Players.SingleOrDefault(candidate =>
+                    string.Equals(candidate.PlayerId, request.PlayerId, StringComparison.Ordinal));
+                if (player is null)
+                    return (new ReconnectSessionResponseV1(
+                        1, false, "InvalidReconnectCredential", null, null, null, null, null, null, null), null);
+                if (player.IsConnected)
+                    return (new ReconnectSessionResponseV1(
+                        1, false, "AlreadyConnected", null, null, null, null, null, null, null), null);
+                if (room.RecoveryDeadlineUtc is not { } recoveryDeadline || now >= recoveryDeadline)
+                    return (new ReconnectSessionResponseV1(
+                        1, false, "SessionExpired", null, null, null, null, null, null, null), null);
+
+                var suppliedHash = HashToken(request.ReconnectToken);
+                var currentValid = FixedTimeEquals(suppliedHash, player.ReconnectTokenHash)
+                    && now < player.ReconnectTokenExpiresUtc;
+                var previousValid = FixedTimeEquals(suppliedHash, player.PreviousReconnectTokenHash)
+                    && now < player.PreviousReconnectTokenExpiresUtc;
+                if (!currentValid && !previousValid)
+                    return (new ReconnectSessionResponseV1(
+                        1, false, "InvalidReconnectCredential", null, null, null, null, null, null, null), null);
+
+                var oldConnectionId = player.ConnectionId;
+                if (!string.IsNullOrEmpty(oldConnectionId))
+                    _roomsByConnection.Remove(oldConnectionId);
+                player.ConnectionId = connectionId;
+                player.IsConnected = true;
+                player.DisconnectedUtc = null;
+                player.ConnectionGeneration++;
+
+                var issued = CreateReconnectToken(player, now);
+
+                if (room.Players.All(candidate => candidate.IsConnected))
+                {
+                    if (room.IsPaused)
+                    {
+                        if (room.PauseStartedUtc is { } pauseStarted)
+                            room.Engine.ExtendActiveDeadlines(now - pauseStarted);
+                    }
+                    room.IsPaused = false;
+                    room.PauseStartedUtc = null;
+                    room.RecoveryDeadlineUtc = null;
+                }
+
+                _roomsByConnection[connectionId] = room;
+                var engine = room.Engine;
+                var lobby = room.Snapshot(player.PlayerId);
+                var publicUpdate = new GamePublicUpdateV1(
+                    1,
+                    room.UpdateSequence,
+                    engine.GetPublicView(),
+                    Array.Empty<GameEvent>());
+                var privateUpdate = new GamePrivateUpdateV1(
+                    1,
+                    room.UpdateSequence,
+                    engine.GetPlayerView(player.PlayerId));
+
+                return (new ReconnectSessionResponseV1(
+                        1,
+                        true,
+                        null,
+                        issued.Token,
+                        lobby,
+                        publicUpdate.View,
+                        privateUpdate.View,
+                        room.MatchId?.ToString("N"),
+                        room.UpdateSequence,
+                        room.RecoveryDeadlineUtc),
+                    new GameStateUpdateBundle(room.Code, publicUpdate, new[] { (connectionId, privateUpdate) }));
             }
         }
         finally
@@ -139,9 +312,13 @@ public sealed class LobbyStore
 
                 if (room.Engine is not null)
                 {
-                    var roomConnections = room.Players.Select(player => player.ConnectionId).ToArray();
+                    var roomConnections = room.Players
+                        .Where(player => !string.IsNullOrEmpty(player.ConnectionId))
+                        .Select(player => player.ConnectionId!)
+                        .ToArray();
                     foreach (var player in room.Players)
-                        _roomsByConnection.Remove(player.ConnectionId);
+                        if (!string.IsNullOrEmpty(player.ConnectionId))
+                            _roomsByConnection.Remove(player.ConnectionId);
                     _rooms.Remove(room.Code);
                     return new LeaveRoomResult(room.Code, null, roomConnections);
                 }
@@ -157,6 +334,70 @@ public sealed class LobbyStore
                 if (room.HostPlayerId == leavingPlayer.PlayerId)
                     room.HostPlayerId = room.Players[0].PlayerId;
                 return new LeaveRoomResult(room.Code, room.Snapshot(), new[] { connectionId });
+            }
+        }
+        finally
+        {
+            room.ActionGate.Release();
+        }
+    }
+
+    internal async Task<DisconnectResult?> HandleDisconnectAsync(string connectionId)
+    {
+        Lobby? room;
+        lock (_sync)
+            _roomsByConnection.TryGetValue(connectionId, out room);
+        if (room is null)
+            return null;
+
+        await room.ActionGate.WaitAsync();
+        try
+        {
+            lock (_sync)
+            {
+                if (!_roomsByConnection.TryGetValue(connectionId, out var currentRoom)
+                    || !ReferenceEquals(room, currentRoom))
+                    return null;
+
+                var player = room.Players.SingleOrDefault(candidate => candidate.ConnectionId == connectionId);
+                if (player is null)
+                    return null;
+
+                _roomsByConnection.Remove(connectionId);
+
+                if (room.Engine is null)
+                {
+                    room.Players.Remove(player);
+                    if (room.Players.Count == 0)
+                    {
+                        _rooms.Remove(room.Code);
+                        return new DisconnectResult(room.Code, null, new[] { connectionId }, false);
+                    }
+                    if (room.HostPlayerId == player.PlayerId)
+                        room.HostPlayerId = room.Players[0].PlayerId;
+                    return new DisconnectResult(room.Code, room.Snapshot(), Array.Empty<string>(), false);
+                }
+
+                player.ConnectionId = null;
+                player.IsConnected = false;
+                player.DisconnectedUtc = _clock.UtcNow.ToUniversalTime();
+
+                if (!room.IsPaused)
+                {
+                    room.IsPaused = true;
+                    room.PauseStartedUtc = _clock.UtcNow.ToUniversalTime();
+                    room.RecoveryDeadlineUtc = room.PauseStartedUtc.Value.Add(_recoveryGrace);
+                }
+                else
+                {
+                    room.RecoveryDeadlineUtc = room.PauseStartedUtc!.Value.Add(_recoveryGrace);
+                }
+
+                return new DisconnectResult(
+                    room.Code,
+                    room.Snapshot(),
+                    new[] { connectionId },
+                    true);
             }
         }
         finally
@@ -189,6 +430,10 @@ public sealed class LobbyStore
                 room.Settings,
                 random: _randomFactory(),
                 clock: _clock);
+            room.MatchId = Guid.NewGuid();
+            room.IsPaused = false;
+            room.PauseStartedUtc = null;
+            room.RecoveryDeadlineUtc = null;
             var update = CreateUpdate(room, Array.Empty<GameEvent>());
             var response = new StartMatchResponseV1(
                 1,
@@ -223,6 +468,18 @@ public sealed class LobbyStore
             if (room.Engine is null)
                 return new GameCommandOutcome(
                     new GameCommandResponseV1(1, null, command?.CommandId, false, "MatchNotStarted", Array.Empty<GameEvent>(), null, null),
+                    null);
+            if (room.IsPaused)
+                return new GameCommandOutcome(
+                    new GameCommandResponseV1(
+                        1,
+                        room.UpdateSequence,
+                        command?.CommandId,
+                        false,
+                        "MatchPaused",
+                        Array.Empty<GameEvent>(),
+                        room.Engine.GetPublicView(),
+                        room.Engine.GetPlayerView(player.PlayerId)),
                     null);
             if (command is null)
                 return CreateRejectedOutcome(room, player, null, "InvalidCommand");
@@ -289,6 +546,50 @@ public sealed class LobbyStore
         }
     }
 
+    internal async Task<IReadOnlyList<RecoveryTimeoutResult>> ProcessRecoveryTimeoutsAsync()
+    {
+        Lobby[] rooms;
+        lock (_sync)
+            rooms = _rooms.Values.ToArray();
+
+        var closed = new List<RecoveryTimeoutResult>();
+        foreach (var room in rooms)
+        {
+            await room.ActionGate.WaitAsync();
+            try
+            {
+                lock (_sync)
+                {
+                    if (!IsRoomPresent(room)
+                        || room.Engine is null
+                        || !room.IsPaused
+                        || room.RecoveryDeadlineUtc is not { } deadline
+                        || _clock.UtcNow.ToUniversalTime() < deadline)
+                        continue;
+
+                    var connectionIds = room.Players
+                        .Where(player => !string.IsNullOrEmpty(player.ConnectionId))
+                        .Select(player => player.ConnectionId!)
+                        .Distinct(StringComparer.Ordinal)
+                        .ToArray();
+                    foreach (var player in room.Players)
+                    {
+                        if (!string.IsNullOrEmpty(player.ConnectionId))
+                            _roomsByConnection.Remove(player.ConnectionId);
+                    }
+                    _rooms.Remove(room.Code);
+                    closed.Add(new RecoveryTimeoutResult(room.Code, connectionIds));
+                }
+            }
+            finally
+            {
+                room.ActionGate.Release();
+            }
+        }
+
+        return closed;
+    }
+
     internal async Task<IReadOnlyList<GameStateUpdateBundle>> ProcessDueTimeoutsAsync()
     {
         Lobby[] rooms;
@@ -301,7 +602,7 @@ public sealed class LobbyStore
             await room.ActionGate.WaitAsync();
             try
             {
-                if (!IsRoomPresent(room) || room.Engine is null)
+                if (!IsRoomPresent(room) || room.Engine is null || room.IsPaused)
                     continue;
 
                 var deadline = GetDeadline(room);
@@ -319,6 +620,63 @@ public sealed class LobbyStore
         }
 
         return updates;
+    }
+
+    private (RoomPlayer Player, string Token) IssueReconnectToken(
+        Lobby room,
+        RoomPlayer? player,
+        string playerId,
+        string displayName,
+        string connectionId)
+    {
+        var now = _clock.UtcNow.ToUniversalTime();
+        player ??= new RoomPlayer
+        {
+            ConnectionId = connectionId,
+            PlayerId = playerId,
+            DisplayName = displayName,
+            IsConnected = true
+        };
+        player.ConnectionGeneration = 1;
+        var issued = CreateReconnectToken(player, now);
+        return (player, issued.Token);
+    }
+
+    private IssuedReconnectToken CreateReconnectToken(RoomPlayer player, DateTimeOffset now)
+    {
+        var previousHash = player.ReconnectTokenHash;
+        var previousExpires = player.ReconnectTokenExpiresUtc;
+        if (previousHash.Length > 0)
+        {
+            player.PreviousReconnectTokenHash = previousHash;
+            player.PreviousReconnectTokenExpiresUtc = previousExpires;
+        }
+
+        var bytes = RandomNumberGenerator.GetBytes(32);
+        var token = Convert.ToBase64String(bytes)
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
+        player.ReconnectTokenHash = HashToken(token);
+        player.ReconnectTokenExpiresUtc = now.AddDays(7);
+        return new IssuedReconnectToken(token);
+    }
+
+    private sealed record IssuedReconnectToken(string Token);
+
+    private static byte[] HashToken(string token)
+    {
+        return SHA256.HashData(Encoding.UTF8.GetBytes(token));
+    }
+
+    private static bool FixedTimeEquals(byte[] left, byte[] right)
+    {
+        if (left.Length != right.Length)
+            return false;
+        var difference = 0;
+        for (var index = 0; index < left.Length; index++)
+            difference |= left[index] ^ right[index];
+        return difference == 0;
     }
 
     private (Lobby? Room, RoomPlayer? Player) FindMembership(string connectionId)
@@ -357,8 +715,11 @@ public sealed class LobbyStore
         var engine = room.Engine ?? throw new InvalidOperationException("The room has no active match.");
         var sequence = ++room.UpdateSequence;
         var publicUpdate = new GamePublicUpdateV1(1, sequence, engine.GetPublicView(), Array.AsReadOnly(events.ToArray()), presentation);
-        var privateUpdates = room.Players.Select(player =>
-            (player.ConnectionId, new GamePrivateUpdateV1(1, sequence, engine.GetPlayerView(player.PlayerId)))).ToArray();
+        var privateUpdates = room.Players
+            .Where(player => player.IsConnected && !string.IsNullOrEmpty(player.ConnectionId))
+            .Select(player =>
+                (player.ConnectionId!, new GamePrivateUpdateV1(1, sequence, engine.GetPlayerView(player.PlayerId))))
+            .ToArray();
         return new GameStateUpdateBundle(room.Code, publicUpdate, privateUpdates);
     }
 

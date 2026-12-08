@@ -251,7 +251,7 @@ try
         "non-active player cannot draw during another player's turn");
 
     var secondRoom = await secondRoomHost.Connection.InvokeAsync<LobbySnapshot>("CreateRoom", 1, 2, "Second host");
-    _ = await secondRoomGuest.Connection.InvokeAsync<LobbySnapshot>("JoinRoom", secondRoom.Code, "Second guest");
+    var secondGuestLobby = await secondRoomGuest.Connection.InvokeAsync<LobbySnapshot>("JoinRoom", secondRoom.Code, "Second guest");
     var secondMatch = await secondRoomHost.Connection.InvokeAsync<StartMatchResponseV1>("StartMatchV1");
     Check(secondMatch.Accepted && secondMatch.PublicView!.Phase == GamePhase.WaitingForInitialPeeks,
         "a second room owns an independent engine");
@@ -268,10 +268,56 @@ try
     var roomClosed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     secondRoomHost.Connection.On("RoomClosed", () => roomClosed.TrySetResult());
     await secondRoomGuest.Connection.StopAsync();
-    await roomClosed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    var pausedLobby = await ReadLobbyUpdate(secondRoomHost, true);
+    Check(pausedLobby.IsPaused && pausedLobby.Players.Count(player => !player.IsConnected) == 1,
+        "unexpected disconnect pauses the active match and marks one stable seat disconnected");
+
     var disconnectedAction = await Submit(secondRoomHost, GameplayActionTypeV1.DrawCard);
-    Check(!disconnectedAction.Accepted && disconnectedAction.ErrorCode == "NotInRoom",
-        "disconnect abandons the active room and revokes remaining socket membership");
+    Check(!disconnectedAction.Accepted && disconnectedAction.ErrorCode == "MatchPaused",
+        "paused matches reject gameplay actions until every required player reconnects");
+
+    var invalidReconnect = CreateClient(uri);
+    await invalidReconnect.Connection.StartAsync();
+    var invalidRecovery = await invalidReconnect.Connection.InvokeAsync<ReconnectSessionResponseV1>(
+        "ResumeSessionV1",
+        new ReconnectSessionRequestV1(
+            1,
+            secondRoom.Code,
+            secondGuestLobby.LocalPlayerId!,
+            "invalid-token"));
+    Check(!invalidRecovery.Accepted && invalidRecovery.ErrorCode == "InvalidReconnectCredential",
+        "invalid reconnect credentials do not resume a stable seat");
+
+    var reconnectGuest = CreateClient(uri);
+    await reconnectGuest.Connection.StartAsync();
+    var recovery = await reconnectGuest.Connection.InvokeAsync<ReconnectSessionResponseV1>(
+        "ResumeSessionV1",
+        new ReconnectSessionRequestV1(
+            1,
+            secondRoom.Code,
+            secondGuestLobby.LocalPlayerId!,
+            secondGuestLobby.ReconnectToken!));
+    Check(recovery.Accepted && !string.IsNullOrEmpty(recovery.ReconnectToken),
+        "valid reconnect credentials restore the original stable player seat");
+    Check(recovery.PublicView?.RoundNumber == 1 && recovery.PrivateView != null,
+        "successful recovery returns authoritative public and private snapshots");
+
+    var concurrentReconnect = CreateClient(uri);
+    await concurrentReconnect.Connection.StartAsync();
+    var concurrentRecovery = await concurrentReconnect.Connection.InvokeAsync<ReconnectSessionResponseV1>(
+        "ResumeSessionV1",
+        new ReconnectSessionRequestV1(
+            1,
+            secondRoom.Code,
+            secondGuestLobby.LocalPlayerId!,
+            secondGuestLobby.ReconnectToken!));
+    Check(!concurrentRecovery.Accepted && concurrentRecovery.ErrorCode == "AlreadyConnected",
+        "concurrent resume attempts cannot take over an already restored connection");
+
+    var resumedLobby = await ReadLobbyUpdate(secondRoomHost, false);
+    Check(!resumedLobby.IsPaused && resumedLobby.Players.All(player => player.IsConnected),
+        "recovery resumes the match after all required participants reconnect");
+
     var closedRoomJoinRejected = false;
     try
     {
@@ -281,21 +327,9 @@ try
     {
         closedRoomJoinRejected = true;
     }
-    Check(closedRoomJoinRejected, "a closed match cannot be rejoined by knowing its former room code");
-    while (secondRoomHost.PublicUpdates.Reader.TryRead(out _)) { }
-    clock.Advance(TimeSpan.FromSeconds(30));
-    using (var noStaleTimeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(500)))
-    {
-        var staleTimeoutSent = false;
-        try
-        {
-            staleTimeoutSent = await secondRoomHost.PublicUpdates.Reader.WaitToReadAsync(noStaleTimeout.Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        Check(!staleTimeoutSent, "removed room deadlines produce no later game update");
-    }
+    Check(closedRoomJoinRejected, "a room in an active match cannot accept a late join");
+    var staleRoomClose = roomClosed.Task.IsCompleted;
+    Check(!staleRoomClose, "successful reconnection does not close or abandon the active room");
 
     var view = nonActiveDraw.PublicView!;
     var kingSwapVerified = false;
@@ -522,10 +556,23 @@ static ClientHarness CreateClient(Uri serverUri)
     var connection = new HubConnectionBuilder().WithUrl(new Uri(serverUri, "/hubs/lobby")).Build();
     var publicUpdates = Channel.CreateUnbounded<GamePublicUpdateV1>();
     var privateUpdates = Channel.CreateUnbounded<GamePrivateUpdateV1>();
+    var lobbyUpdates = Channel.CreateUnbounded<LobbySnapshot>();
     connection.On<GamePublicUpdateV1>("MatchStartedV1", update => publicUpdates.Writer.TryWrite(update));
     connection.On<GamePublicUpdateV1>("GameStateUpdatedV1", update => publicUpdates.Writer.TryWrite(update));
     connection.On<GamePrivateUpdateV1>("GamePrivateStateUpdatedV1", update => privateUpdates.Writer.TryWrite(update));
-    return new ClientHarness(connection, publicUpdates, privateUpdates);
+    connection.On<LobbySnapshot>("RoomUpdated", update => lobbyUpdates.Writer.TryWrite(update));
+    return new ClientHarness(connection, publicUpdates, privateUpdates, lobbyUpdates);
+}
+
+static async Task<LobbySnapshot> ReadLobbyUpdate(ClientHarness client, bool paused)
+{
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+    while (true)
+    {
+        var update = await client.LobbyUpdates.Reader.ReadAsync(timeout.Token);
+        if (paused ? update.IsPaused : !update.IsPaused && update.Players.All(player => player.IsConnected))
+            return update;
+    }
 }
 
 static async Task<T> ReadUntil<T>(ChannelReader<T> reader, Func<T, bool> predicate)
@@ -566,7 +613,8 @@ void Check(bool condition, string description)
 sealed record ClientHarness(
     HubConnection Connection,
     Channel<GamePublicUpdateV1> PublicUpdates,
-    Channel<GamePrivateUpdateV1> PrivateUpdates);
+    Channel<GamePrivateUpdateV1> PrivateUpdates,
+    Channel<LobbySnapshot> LobbyUpdates);
 
 sealed class ManualGameClock(DateTimeOffset initialUtc) : IGameClock
 {

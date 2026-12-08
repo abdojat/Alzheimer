@@ -97,9 +97,9 @@ test("two browsers play ordinary turns, score a round, and receive the next deal
         fullPage: true,
     });
     await b.close();
-    await expect(host.locator('.message[role="alert"]')).toContainText(
-        "room closed",
-    );
+    await host.waitForTimeout(500);
+    await expect(host).toHaveURL(/\/game$/);
+    await expect(host.locator("body")).not.toContainText("room closed");
     expect(errors).toEqual([]);
     await a.close();
 });

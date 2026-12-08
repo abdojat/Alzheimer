@@ -61,6 +61,24 @@ public sealed record StartMatchResponseV1(
     PublicGameView? PublicView,
     PlayerGameView? PrivateView);
 
+public sealed record ReconnectSessionRequestV1(
+    int ProtocolVersion,
+    string RoomCode,
+    string PlayerId,
+    string ReconnectToken);
+
+public sealed record ReconnectSessionResponseV1(
+    int ProtocolVersion,
+    bool Accepted,
+    string? ErrorCode,
+    string? ReconnectToken,
+    LobbySnapshot? Lobby,
+    PublicGameView? PublicView,
+    PlayerGameView? PrivateView,
+    string? MatchId,
+    long? StateSequence,
+    DateTimeOffset? RecoveryDeadlineUtc);
+
 internal sealed record GameStateUpdateBundle(
     string RoomCode,
     GamePublicUpdateV1 PublicUpdate,

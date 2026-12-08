@@ -158,6 +158,17 @@ public sealed class AlzheimerRoundEngine
             occurredAtUtc);
     }
 
+    public void ExtendActiveDeadlines(TimeSpan pauseDuration)
+    {
+        if (pauseDuration <= TimeSpan.Zero)
+                return;
+
+        if (_state.Round.ReactionDeadlineUtc is { } reactionDeadline)
+                _state.Round.ReactionDeadlineUtc = reactionDeadline.Add(pauseDuration);
+        if (_state.Round.Turn.AbilityDeadlineUtc is { } abilityDeadline)
+                _state.Round.Turn.AbilityDeadlineUtc = abilityDeadline.Add(pauseDuration);
+    }
+
     public TransitionResult CompleteReactionWindow()
     {
         var occurredAtUtc = _clock.UtcNow.ToUniversalTime();

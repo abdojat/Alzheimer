@@ -79,6 +79,8 @@ export interface LobbyPlayer {
     playerId: string;
     displayName: string;
     isHost: boolean;
+    isConnected?: boolean;
+    connectionGeneration?: number;
 }
 export interface LobbySnapshot {
     code: string;
@@ -86,6 +88,29 @@ export interface LobbySnapshot {
     maxPlayers: number;
     players: LobbyPlayer[];
     localPlayerId: string | null;
+    reconnectToken?: string | null;
+    matchId?: string | null;
+    isPaused?: boolean;
+    recoveryDeadlineUtc?: string | null;
+    updateSequence?: number;
+}
+export interface ReconnectSessionRequest {
+    protocolVersion: 1;
+    roomCode: string;
+    playerId: string;
+    reconnectToken: string;
+}
+export interface ReconnectSessionResponse {
+    protocolVersion: number;
+    accepted: boolean;
+    errorCode: string | null;
+    reconnectToken: string | null;
+    lobby: LobbySnapshot | null;
+    publicView: PublicView | null;
+    privateView: PrivateView | null;
+    matchId: string | null;
+    stateSequence: number | null;
+    recoveryDeadlineUtc: string | null;
 }
 export interface Card {
     physicalCardId: string;
@@ -200,6 +225,7 @@ export interface Command {
 export interface HubMethods {
     CreateRoom: { args: [number, number, string]; result: LobbySnapshot };
     JoinRoom: { args: [string, string]; result: LobbySnapshot };
+    ResumeSessionV1: { args: [ReconnectSessionRequest]; result: ReconnectSessionResponse };
     LeaveRoom: { args: []; result: void };
     StartMatchV1: { args: []; result: Response };
     SubmitGameplayCommandV1: { args: [Command]; result: Response };

@@ -61,6 +61,26 @@ public sealed class LobbyHub(LobbyStore rooms) : Hub
         return outcome.Response;
     }
 
+    public async Task<ReconnectSessionResponseV1> ResumeSessionV1(ReconnectSessionRequestV1? request)
+    {
+        if (request is null)
+            return new ReconnectSessionResponseV1(
+                1, false, "InvalidReconnectRequest", null, null, null, null, null, null, null);
+
+        var (response, update) = await rooms.ResumeSessionAsync(Context.ConnectionId, request);
+        if (response.Accepted)
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, request.RoomCode);
+            if (response.Lobby is not null)
+                await Clients.Group(request.RoomCode).SendAsync(
+                    "RoomUpdated",
+                    response.Lobby with { LocalPlayerId = null, ReconnectToken = null });
+        }
+        if (update is not null)
+            await PublishGameUpdate(update, "GameStateUpdatedV1");
+        return response;
+    }
+
     private async Task PublishGameUpdate(GameStateUpdateBundle update, string publicEvent)
     {
         await Clients.Group(update.RoomCode).SendAsync(publicEvent, update.PublicUpdate);
@@ -72,7 +92,7 @@ public sealed class LobbyHub(LobbyStore rooms) : Hub
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        var result = await rooms.LeaveAsync(Context.ConnectionId);
+        var result = await rooms.HandleDisconnectAsync(Context.ConnectionId);
         if (result is not null)
         {
             if (result.Snapshot is null)

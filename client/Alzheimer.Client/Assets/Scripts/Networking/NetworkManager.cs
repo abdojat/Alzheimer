@@ -102,6 +102,10 @@ namespace Alzheimer.Client.Networking
         private int _generation;
         private int _queuedActions;
         private int _queueOverflow;
+        private string _reconnectRoomCode;
+        private string _reconnectPlayerId;
+        private string _reconnectToken;
+        private string _serverUrl;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
@@ -120,6 +124,9 @@ namespace Alzheimer.Client.Networking
             Instance = this;
             ClientDiagnostics.Install();
             DontDestroyOnLoad(gameObject);
+            _reconnectRoomCode = PlayerPrefs.GetString("Alzheimer.Reconnect.RoomCode", "");
+            _reconnectPlayerId = PlayerPrefs.GetString("Alzheimer.Reconnect.PlayerId", "");
+            _reconnectToken = PlayerPrefs.GetString("Alzheimer.Reconnect.Token", "");
         }
 
         private void Update()
@@ -152,8 +159,26 @@ namespace Alzheimer.Client.Networking
             if (Time.realtimeSinceStartup - _inconsistentSince > 15) Disconnect();
         }
 
-        private void OnApplicationPause(bool paused) { if (paused) Disconnect(); }
-        private void OnApplicationQuit() { Disconnect(); }
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused)
+            {
+                DisconnectSocketForRecovery();
+                SetConnectionState(ConnectionState.Disconnected);
+            }
+            else if (!string.IsNullOrEmpty(_reconnectToken) && !string.IsNullOrEmpty(_serverUrl))
+            {
+                Connect(_serverUrl);
+            }
+        }
+        private void OnApplicationFocus(bool focused)
+        {
+            if (focused && !IsConnected && !IsConnecting
+                && !string.IsNullOrEmpty(_reconnectToken)
+                && !string.IsNullOrEmpty(_serverUrl))
+                Connect(_serverUrl);
+        }
+        private void OnApplicationQuit() { DisconnectSocketForRecovery(); }
 
         private void OnDestroy()
         {
@@ -185,7 +210,9 @@ namespace Alzheimer.Client.Networking
                 return;
             }
 
-            ClearSessionState();
+            _serverUrl = serverUrl.Trim();
+            if (string.IsNullOrEmpty(_reconnectToken))
+                ClearSessionState();
             SetConnectionState(ConnectionState.Connecting);
             _ = ConnectAsync(serverUrl.Trim());
         }
@@ -273,6 +300,10 @@ namespace Alzheimer.Client.Networking
                     SetConnectionState(ConnectionState.Connected);
                     ReportStatus("Connected to server.");
                 }, generation);
+                if (!string.IsNullOrEmpty(_reconnectToken)
+                    && !string.IsNullOrEmpty(_reconnectRoomCode)
+                    && !string.IsNullOrEmpty(_reconnectPlayerId))
+                    _ = ResumeSessionAsync(generation);
                 _ = SendPingLoopAsync(socket, connectionToken, generation);
             }
             catch (OperationCanceledException)
@@ -421,10 +452,106 @@ namespace Alzheimer.Client.Networking
             _ = InvokeLobbyAsync("JoinRoom", new object[] { (code ?? "").Trim().ToUpperInvariant(), playerName });
         }
 
+        private void SaveReconnectCredential(LobbySnapshotV1 lobby)
+        {
+            if (lobby == null
+                || string.IsNullOrEmpty(lobby.LocalPlayerId)
+                || string.IsNullOrEmpty(lobby.ReconnectToken))
+                return;
+            _reconnectRoomCode = lobby.Code;
+            _reconnectPlayerId = lobby.LocalPlayerId;
+            _reconnectToken = lobby.ReconnectToken;
+            PlayerPrefs.SetString("Alzheimer.Reconnect.RoomCode", _reconnectRoomCode);
+            PlayerPrefs.SetString("Alzheimer.Reconnect.PlayerId", _reconnectPlayerId);
+            PlayerPrefs.SetString("Alzheimer.Reconnect.Token", _reconnectToken);
+            PlayerPrefs.Save();
+        }
+
+        private void ClearReconnectCredential()
+        {
+            _reconnectRoomCode = "";
+            _reconnectPlayerId = "";
+            _reconnectToken = "";
+            PlayerPrefs.DeleteKey("Alzheimer.Reconnect.RoomCode");
+            PlayerPrefs.DeleteKey("Alzheimer.Reconnect.PlayerId");
+            PlayerPrefs.DeleteKey("Alzheimer.Reconnect.Token");
+            PlayerPrefs.Save();
+        }
+
+        private async Task ResumeSessionAsync(int generation)
+        {
+            RunOnMainThread(() => SetConnectionState(ConnectionState.Recovering), generation);
+            try
+            {
+                var request = new ReconnectSessionRequestV1
+                {
+                    RoomCode = _reconnectRoomCode,
+                    PlayerId = _reconnectPlayerId,
+                    ReconnectToken = _reconnectToken
+                };
+                var response = await InvokeAsync<ReconnectSessionResponseV1>(
+                    "ResumeSessionV1",
+                    new object[] { request }).ConfigureAwait(false);
+                RunOnMainThread(() =>
+                {
+                    if (generation != Volatile.Read(ref _generation))
+                        return;
+                    if (response == null || !response.Accepted)
+                    {
+                        if (response?.ErrorCode == "SessionExpired"
+                            || response?.ErrorCode == "InvalidReconnectCredential")
+                            ClearReconnectCredential();
+                        SetConnectionState(IsConnected
+                            ? ConnectionState.Connected
+                            : ConnectionState.Failed);
+                        ReportStatus(response?.ErrorCode ?? "ReconnectionFailed");
+                        return;
+                    }
+                    if (!string.IsNullOrEmpty(response.ReconnectToken))
+                    {
+                        _reconnectToken = response.ReconnectToken;
+                        PlayerPrefs.SetString("Alzheimer.Reconnect.Token", _reconnectToken);
+                        PlayerPrefs.Save();
+                    }
+                    if (response.Lobby != null)
+                    {
+                        Lobby = response.Lobby;
+                        LocalPlayerId = response.Lobby.LocalPlayerId ?? _reconnectPlayerId;
+                        Notify(LobbyChanged, response.Lobby);
+                    }
+                    if (response.PublicView != null)
+                        ApplyPublicState(response.StateSequence ?? 0, response.PublicView);
+                    if (response.PrivateView != null)
+                        ApplyPrivateState(response.StateSequence ?? 0, response.PrivateView);
+                    SetConnectionState(ConnectionState.Connected);
+                    ReportStatus("Connection restored.");
+                }, generation);
+            }
+            catch (Exception exception)
+            {
+                RunOnMainThread(() =>
+                {
+                    if (generation != Volatile.Read(ref _generation))
+                        return;
+                    SetConnectionState(ConnectionState.Failed);
+                    ReportStatus("Reconnection failed: " + exception.Message);
+                }, generation);
+            }
+        }
+
+        private void DisconnectSocketForRecovery()
+        {
+            Interlocked.Increment(ref _generation);
+            DisconnectSocket();
+            Interlocked.Exchange(ref _connecting, 0);
+            Interlocked.Exchange(ref _connected, 0);
+        }
+
         public void LeaveRoom()
         {
             if (Operation == LobbyOperation.Leaving) return;
             // Retire local state immediately so delayed callbacks cannot revive a departed match.
+            ClearReconnectCredential();
             ClearSessionState();
             Notify(LobbyChanged, (LobbySnapshotV1)null);
             Notify(RoomClosed);
@@ -459,6 +586,7 @@ namespace Alzheimer.Client.Networking
                     _retiredRoomCode = null;
                     Lobby = lobby;
                     LocalPlayerId = lobby.LocalPlayerId;
+                    SaveReconnectCredential(lobby);
                     Notify(LobbyChanged, lobby);
                     var earlyPublic = _earlyPublic; var earlyPrivate = _earlyPrivate;
                     _earlyPublic = null; _earlyPrivate = null;
@@ -972,6 +1100,7 @@ namespace Alzheimer.Client.Networking
 
         private void HandleServerRoomClosed()
         {
+            ClearReconnectCredential();
             ClearSessionState();
             FailPending();
             Notify(LobbyChanged, (LobbySnapshotV1)null);

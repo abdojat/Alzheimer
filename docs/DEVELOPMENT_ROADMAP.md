@@ -1,5 +1,56 @@
 # Alzheimer — implementation roadmap and verified status
 
+## v1.6.0 stability and reconnection slice - 2026-12-09
+
+The approved `feature/new-typography` branch was merged into `main` and the
+`feature/v1.6.0-stability-reconnection` branch was created. Initial server,
+browser and Android reconnection source is implemented, but the complete
+v1.6.0 acceptance milestone is not finished.
+
+Implemented and automatically verified:
+
+- Secure server-issued reconnect credentials with 32-byte random tokens, SHA-256
+  server-side hashes, seven-day credential expiry, 90-second recovery grace,
+  previous-token rotation and five-attempt-per-minute resume rate limiting.
+- Active-match unexpected disconnects now preserve the room and engine, mark only
+  the affected stable seat disconnected and pause gameplay deadlines.
+- `ResumeSessionV1` restores the lobby, public snapshot, private snapshot,
+  match identifier and stable seat after a successful reconnect.
+- Core ability/reaction deadlines preserve their remaining duration by extending
+  active deadlines by the authoritative pause duration when all participants return.
+- Web session credentials use `sessionStorage`, bounded reconnection backoff,
+  browser-refresh recovery and visibility recovery.
+- Unity stores reconnect credentials in PlayerPrefs, preserves session state while
+  suspended, and resumes by invoking `ResumeSessionV1` after a fresh transport.
+
+Executed validation:
+
+- Core smoke: 1,869 assertions passed.
+- Server integration: 265 assertions passed, including unexpected disconnect,
+  invalid credentials, successful recovery, concurrent resume rejection,
+  private/public snapshots and match pausing.
+- Web unit tests: 44 passed.
+- Web typecheck: passed.
+- Web production build: passed.
+- Playwright: 8 of 9 passed in the full run; the old disconnect test was corrected
+  and the targeted ordinary-turn game spec passed both scenarios afterward.
+- Unity generated C# solution build: passed with zero errors.
+
+Pending rather than passed:
+
+- Grace-period expiration integration and room cleanup scenarios.
+- Browser refresh/Android process termination device acceptance.
+- Full public/private UI reconnect overlays for English and Arabic.
+- Android protected credential storage stronger than app-scoped PlayerPrefs.
+- Command retry reconciliation, 60-minute mixed-platform soak and 60-minute
+  Android device stability evidence.
+- Deterministic poor-network fault matrix and real proxy measurements.
+- Fresh Unity Play Mode run, Android ARM64 IL2CPP APK, install/launch and
+  physical reconnection acceptance.
+
+In-memory reconnection survives disconnects and process restarts only while the
+server process remains alive. It does not survive a complete server restart.
+
 ## Cross-platform typography refresh - 2026-12-07
 
 Replaced the bundled display, body and Arabic fonts in the React web app and
