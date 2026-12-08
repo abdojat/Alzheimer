@@ -92,21 +92,63 @@ namespace Alzheimer.Client.UI
     {
         public bool Display;
         public TypographyWeight Weight = TypographyWeight.Regular;
+        public TextDirection Direction = TextDirection.Auto;
         private string _last;
         private string _source;
+        private string _displaySource;
         private bool _arabic;
+        private bool _hasAlignment;
+        private TextAnchor _requestedAlignment;
+        private TextAnchor _renderedAlignment;
         private UnityEngine.UI.Text _text;
         public void Refresh()
         {
             if (_text == null) _text = GetComponent<UnityEngine.UI.Text>();
+            CaptureRequestedAlignment();
             if (_text.text != _last) _source = _text.text;
             _arabic = ClientLanguage.Arabic;
             var translated = ClientLanguage.Translate(_source);
+            _displaySource = translated;
             _text.font = GameTheme.FontFor(translated, Display, Weight);
             _last = ClientLanguage.Shape(translated);
             _text.text = _last;
+            ApplyAlignment(translated);
         }
-        private void LateUpdate() { if (_text == null || _last != _text.text || _arabic != ClientLanguage.Arabic) Refresh(); }
+        private void LateUpdate()
+        {
+            if (_text == null || _last != _text.text || _arabic != ClientLanguage.Arabic)
+            {
+                Refresh();
+                return;
+            }
+            if (_text.alignment != _renderedAlignment)
+            {
+                CaptureRequestedAlignment();
+                ApplyAlignment(_displaySource);
+            }
+        }
+
+        private void CaptureRequestedAlignment()
+        {
+            if (!_hasAlignment || _text.alignment != _renderedAlignment)
+            {
+                _requestedAlignment = _text.alignment;
+                _hasAlignment = true;
+            }
+        }
+
+        private void ApplyAlignment(string value)
+        {
+            var vertical = (int)_requestedAlignment / 3;
+            var horizontal = (int)_requestedAlignment % 3;
+            if (horizontal != 1)
+            {
+                var rightAligned = Direction == TextDirection.Auto && ClientLanguage.ContainsArabic(value);
+                horizontal = rightAligned ? 2 : 0;
+            }
+            _renderedAlignment = (TextAnchor)(vertical * 3 + horizontal);
+            _text.alignment = _renderedAlignment;
+        }
     }
 
     public sealed class RuntimeSceneUi : MonoBehaviour

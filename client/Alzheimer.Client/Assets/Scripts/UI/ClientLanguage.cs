@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using UnityEngine;
 namespace Alzheimer.Client.UI
@@ -116,6 +117,8 @@ namespace Alzheimer.Client.UI
             { "Ready to play", "\u062c\u0627\u0647\u0632 \u0644\u0644\u0639\u0628" },
             { "Connecting \u00b7 the server may be waking up\u2026", "\u062c\u0627\u0631\u064d \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u00b7 \u0642\u062f \u064a\u0633\u062a\u064a\u0642\u0638 \u0627\u0644\u062e\u0627\u062f\u0645\u2026" },
             { "Connected", "\u0645\u062a\u0635\u0644" },
+            { "Connected to server.", "\u062a\u0645 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u0628\u0627\u0644\u062e\u0627\u062f\u0645." },
+            { "Connection restored.", "\u0627\u0633\u062a\u064f\u0639\u064a\u062f \u0627\u0644\u0627\u062a\u0635\u0627\u0644." },
             { "Connection failed", "\u0641\u0634\u0644 \u0627\u0644\u0627\u062a\u0635\u0627\u0644" },
             { "Connection lost", "\u0627\u0646\u0642\u0637\u0639 \u0627\u0644\u0627\u062a\u0635\u0627\u0644" },
             { "Set NEXT_PUBLIC_ALZHEIMER_SERVER_URL to the server origin to connect.", "\u0627\u0636\u0628\u0637 NEXT_PUBLIC_ALZHEIMER_SERVER_URL \u0639\u0644\u0649 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u062e\u0627\u062f\u0645 \u0644\u0644\u0627\u062a\u0635\u0627\u0644." },
@@ -175,6 +178,16 @@ namespace Alzheimer.Client.UI
             { "CONFIRM SWAP", "\u062a\u0623\u0643\u064a\u062f \u0627\u0644\u062a\u0628\u062f\u064a\u0644" },
             { "CANCEL SELECTION", "\u0625\u0644\u063a\u0627\u0621 \u0627\u0644\u062a\u062d\u062f\u064a\u062f" },
             { "Connecting automatically...", "\u062c\u0627\u0631 \u0627\u0644\u0627\u062a\u0635\u0627\u0644..." },
+            { "Already connected.", "\u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u0642\u0627\u0626\u0645 \u0628\u0627\u0644\u0641\u0639\u0644." },
+            { "Connection is already in progress.", "\u062c\u0627\u0631\u064d \u0625\u0646\u0634\u0627\u0621 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u0628\u0627\u0644\u0641\u0639\u0644." },
+            { "Server URL is unavailable.", "\u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u062e\u0627\u062f\u0645 \u063a\u064a\u0631 \u0645\u062a\u0627\u062d." },
+            { "Connection cancelled.", "\u0623\u0644\u063a\u064a \u0627\u0644\u0627\u062a\u0635\u0627\u0644." },
+            { "Disconnected.", "\u0627\u0646\u0642\u0637\u0639 \u0627\u0644\u0627\u062a\u0635\u0627\u0644." },
+            { "Left room. Create or join another table.", "\u063a\u0627\u062f\u0631\u062a \u0627\u0644\u063a\u0631\u0641\u0629. \u0623\u0646\u0634\u0626 \u0637\u0627\u0648\u0644\u0629 \u0623\u062e\u0631\u0649 \u0623\u0648 \u0627\u0646\u0636\u0645 \u0625\u0644\u064a\u0647\u0627." },
+            { "ReconnectionFailed", "\u0641\u0634\u0644\u062a \u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0627\u062a\u0635\u0627\u0644." },
+            { "RoomClosed", "\u0623\u063a\u0644\u0642\u062a \u0627\u0644\u063a\u0631\u0641\u0629." },
+            { "AlreadyConnected", "\u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u0642\u0627\u0626\u0645 \u0628\u0627\u0644\u0641\u0639\u0644." },
+            { "ConnectionLost", "\u0627\u0646\u0642\u0637\u0639 \u0627\u0644\u0627\u062a\u0635\u0627\u0644." },
             { "Waiting for server state", "\u0628\u0627\u0646\u062a\u0638\u0627\u0631 \u0627\u0644\u062e\u0627\u062f\u0645" },
             { "Waiting for authorized state", "\u0628\u0627\u0646\u062a\u0638\u0627\u0631 \u0627\u0644\u062d\u0627\u0644\u0629 \u0627\u0644\u0645\u0639\u062a\u0645\u062f\u0629" },
             { "Tap the draw pile to draw a card.", "\u0627\u0636\u063a\u0637 \u0627\u0644\u0631\u0632\u0645\u0629 \u0644\u0633\u062d\u0628 \u0648\u0631\u0642\u0629." },
@@ -269,6 +282,20 @@ namespace Alzheimer.Client.UI
             for (var i = 0; i < lines.Length; i++) lines[i] = TranslateLine(lines[i]);
             return string.Join("\n",lines);
         }
+
+        public static bool ContainsArabic(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return false;
+            for (var i = 0; i < value.Length; i++)
+            {
+                var codePoint = char.IsHighSurrogate(value[i]) && i + 1 < value.Length
+                    && char.IsLowSurrogate(value[i + 1])
+                    ? char.ConvertToUtf32(value[i], value[++i])
+                    : value[i];
+                if (IsArabicCodePoint(codePoint)) return true;
+            }
+            return false;
+        }
         private static readonly Dictionary<string, string> AdditionalTranslations = new Dictionary<string, string>
         {
             { "YOUR NAME", "اسمك" }, { "CREATE ROOM", "إنشاء غرفة" },
@@ -312,6 +339,7 @@ namespace Alzheimer.Client.UI
             { "None", "لا أحد" }, { "none", "لا أحد" },
             { "draw pile exhausted", "نفدت رزمة السحب" }, { "final turns completed", "اكتملت الأدوار الأخيرة" },
             { "Ability: closing", "القدرة: جار الإغلاق" }, { "Timer: --", "المؤقت: --" },
+            { "Reaction: --", "الرمي: --" },
         };
         private static readonly string[,] Templates =
         {
@@ -338,6 +366,9 @@ namespace Alzheimer.Client.UI
             { @"(.+) \? not provided", "$1 — غير متاحة" },
             { @"(.+) called Alzheimer\. Final turns are now in progress\.", "$1 أعلن ألزهايمر. بدأت الأدوار الأخيرة." },
             { @"(\d+) cards · (\d+) pts(.*)", "$1 أوراق · $2 نقاط$3" },
+            { @"Connection failed: (.+)", "فشل الاتصال: $1" },
+            { @"Reconnection failed: (.+)", "فشلت إعادة الاتصال: $1" },
+            { @"Protocol error: (.+)", "خطأ في البروتوكول: $1" },
         };
         private static string TranslateLine(string value)
         {
@@ -367,28 +398,434 @@ namespace Alzheimer.Client.UI
             }
             return value;
         }
-        // Shape Arabic letters contextually; preserve Latin/digit runs in visual order.
+        private enum BidiClass { L, R, AL, EN, AN, ES, ET, CS, NSM, ON, WS, S, BN }
+
+        private sealed class BidiUnit
+        {
+            public int CodePoint;
+            public int SourceCodePoint;
+            public BidiClass OriginalClass;
+            public BidiClass ResolvedClass;
+            public int Level;
+        }
+
+        // Legacy uGUI Text does not apply the Unicode Bidirectional Algorithm itself.
+        // Keep localization and user data logical; prepare a separate visual string here.
         public static string Shape(string value)
         {
-            var lines=value.Split('\n');
-            for(int n=0;n<lines.Length;n++)
+            if (string.IsNullOrEmpty(value)) return value;
+            var lines = value.Split('\n');
+            for (var i = 0; i < lines.Length; i++)
+                lines[i] = ShapeParagraph(lines[i]);
+            return string.Join("\n", lines);
+        }
+
+        private static string ShapeParagraph(string source)
+        {
+            var units = new List<BidiUnit>(source.Length);
+            for (var i = 0; i < source.Length; i++)
             {
-                var source=lines[n]; bool arabic=false;
-                foreach(var c in source) if(Forms.ContainsKey(c)) arabic=true;
-                if(!arabic) continue;
-                var chars=source.ToCharArray();
-                for(int i=0;i<chars.Length;i++) if(Forms.TryGetValue(source[i],out var f))
+                var codePoint = char.IsHighSurrogate(source[i]) && i + 1 < source.Length
+                    && char.IsLowSurrogate(source[i + 1])
+                    ? char.ConvertToUtf32(source[i], source[++i])
+                    : source[i];
+                var bidiClass = GetBidiClass(codePoint);
+                units.Add(new BidiUnit
                 {
-                    bool prev=i>0 && Forms.TryGetValue(source[i-1],out var p) && p[2]!=0 && f[1]!=0;
-                    bool next=i+1<chars.Length && Forms.TryGetValue(source[i+1],out var t) && t[1]!=0 && f[2]!=0;
-                    var form=f[prev ? (next?3:1) : (next?2:0)]; if(form!=0) chars[i]=form;
-                }
-                Array.Reverse(chars);
-                for(int i=0;i<chars.Length;i++) if(chars[i]<128 && char.IsLetterOrDigit(chars[i]))
-                { int start=i; while(i+1<chars.Length && chars[i+1]<128 && (char.IsLetterOrDigit(chars[i+1]) || chars[i+1]=='.')) i++; Array.Reverse(chars,start,i-start+1); }
-                lines[n]=new string(chars);
+                    CodePoint = codePoint,
+                    SourceCodePoint = codePoint,
+                    OriginalClass = bidiClass,
+                    ResolvedClass = bidiClass,
+                    Level = 1
+                });
             }
-            return string.Join("\n",lines);
+
+            var hasArabic = false;
+            for (var i = 0; i < units.Count; i++)
+                if (IsArabicCodePoint(units[i].CodePoint)) { hasArabic = true; break; }
+            if (!hasArabic) return source;
+
+            ShapeArabicLetters(units);
+            ResolveWeakTypes(units);
+            ResolvePairedBrackets(units);
+            ResolveNeutralTypes(units);
+            ResolveImplicitLevels(units);
+            ReorderVisual(units);
+
+            var visual = new StringBuilder(source.Length);
+            foreach (var unit in units)
+            {
+                var codePoint = (unit.Level & 1) != 0 ? Mirror(unit.CodePoint) : unit.CodePoint;
+                visual.Append(char.ConvertFromUtf32(codePoint));
+            }
+            return visual.ToString();
+        }
+
+        private static void ShapeArabicLetters(List<BidiUnit> units)
+        {
+            for (var i = 0; i < units.Count; i++)
+            {
+                var current = units[i];
+                if (current.CodePoint > char.MaxValue
+                    || !Forms.TryGetValue((char)current.SourceCodePoint, out var forms))
+                    continue;
+
+                var previous = PreviousJoiningLetter(units, i - 1);
+                var next = NextJoiningLetter(units, i + 1);
+                var joinsPrevious = previous >= 0
+                    && Forms.TryGetValue((char)units[previous].SourceCodePoint, out var previousForms)
+                    && previousForms[2] != 0 && forms[1] != 0;
+                var joinsNext = next >= 0
+                    && Forms.TryGetValue((char)units[next].SourceCodePoint, out var nextForms)
+                    && forms[2] != 0 && nextForms[1] != 0;
+                var form = forms[joinsPrevious ? (joinsNext ? 3 : 1) : (joinsNext ? 2 : 0)];
+                if (form != 0) current.CodePoint = form;
+            }
+        }
+
+        private static int PreviousJoiningLetter(List<BidiUnit> units, int index)
+        {
+            while (index >= 0 && units[index].OriginalClass == BidiClass.NSM) index--;
+            return index;
+        }
+
+        private static int NextJoiningLetter(List<BidiUnit> units, int index)
+        {
+            while (index < units.Count && units[index].OriginalClass == BidiClass.NSM) index++;
+            return index < units.Count ? index : -1;
+        }
+
+        private static void ResolveWeakTypes(List<BidiUnit> units)
+        {
+            var previous = BidiClass.R;
+            for (var i = 0; i < units.Count; i++)
+            {
+                if (units[i].ResolvedClass == BidiClass.NSM)
+                    units[i].ResolvedClass = previous;
+                else if (units[i].ResolvedClass != BidiClass.BN)
+                    previous = units[i].ResolvedClass;
+            }
+
+            var lastStrong = BidiClass.R;
+            for (var i = 0; i < units.Count; i++)
+            {
+                var type = units[i].ResolvedClass;
+                if (type == BidiClass.EN && lastStrong == BidiClass.AL)
+                    units[i].ResolvedClass = BidiClass.AN;
+                if (type == BidiClass.L || type == BidiClass.R || type == BidiClass.AL)
+                    lastStrong = type;
+            }
+
+            for (var i = 0; i < units.Count; i++)
+                if (units[i].ResolvedClass == BidiClass.AL)
+                    units[i].ResolvedClass = BidiClass.R;
+
+            for (var i = 1; i + 1 < units.Count; i++)
+            {
+                var left = units[i - 1].ResolvedClass;
+                var right = units[i + 1].ResolvedClass;
+                var type = units[i].ResolvedClass;
+                if (type == BidiClass.ES && IsNumericType(left) && IsNumericType(right))
+                    units[i].ResolvedClass = left;
+                else if (type == BidiClass.CS && left == right && (left == BidiClass.EN || left == BidiClass.AN))
+                    units[i].ResolvedClass = left;
+            }
+
+            for (var i = 0; i < units.Count;)
+            {
+                if (units[i].ResolvedClass != BidiClass.ET) { i++; continue; }
+                var start = i;
+                while (i < units.Count && units[i].ResolvedClass == BidiClass.ET) i++;
+                var adjacentNumberType = start > 0 && IsNumericType(units[start - 1].ResolvedClass)
+                    ? units[start - 1].ResolvedClass
+                    : i < units.Count && IsNumericType(units[i].ResolvedClass)
+                        ? units[i].ResolvedClass
+                        : BidiClass.ON;
+                if (IsNumericType(adjacentNumberType))
+                    for (var j = start; j < i; j++) units[j].ResolvedClass = adjacentNumberType;
+            }
+
+            for (var i = 0; i < units.Count; i++)
+                if (units[i].ResolvedClass == BidiClass.ES
+                    || units[i].ResolvedClass == BidiClass.ET
+                    || units[i].ResolvedClass == BidiClass.CS)
+                    units[i].ResolvedClass = BidiClass.ON;
+
+            lastStrong = BidiClass.R;
+            for (var i = 0; i < units.Count; i++)
+            {
+                if (units[i].ResolvedClass == BidiClass.EN && lastStrong == BidiClass.L)
+                    units[i].ResolvedClass = BidiClass.L;
+                if (units[i].ResolvedClass == BidiClass.L || units[i].ResolvedClass == BidiClass.R)
+                    lastStrong = units[i].ResolvedClass;
+            }
+        }
+
+        private static bool IsNumericType(BidiClass type)
+        {
+            return type == BidiClass.EN || type == BidiClass.AN;
+        }
+
+        private static void ResolvePairedBrackets(List<BidiUnit> units)
+        {
+            var openings = new List<int>();
+            for (var i = 0; i < units.Count; i++)
+            {
+                if (!TryGetBracket(units[i].CodePoint, out var paired, out var opening)) continue;
+                if (opening)
+                {
+                    openings.Add(i);
+                    continue;
+                }
+
+                for (var j = openings.Count - 1; j >= 0; j--)
+                {
+                    var openIndex = openings[j];
+                    if (!TryGetBracket(units[openIndex].CodePoint, out var openPair, out _)
+                        || openPair != units[i].CodePoint)
+                        continue;
+
+                    openings.RemoveRange(j, openings.Count - j);
+                    var embedding = (units[openIndex].Level & 1) == 0 ? BidiClass.L : BidiClass.R;
+                    var opposite = embedding == BidiClass.L ? BidiClass.R : BidiClass.L;
+                    var containsEmbedding = false;
+                    var containsOpposite = false;
+                    for (var k = openIndex + 1; k < i; k++)
+                    {
+                        var type = StrongForBrackets(units[k].ResolvedClass);
+                        containsEmbedding |= type == embedding;
+                        containsOpposite |= type == opposite;
+                    }
+
+                    var resolved = embedding;
+                    if (!containsEmbedding && containsOpposite)
+                    {
+                        var preceding = embedding;
+                        for (var k = openIndex - 1; k >= 0; k--)
+                        {
+                            var type = StrongForBrackets(units[k].ResolvedClass);
+                            if (type == BidiClass.L || type == BidiClass.R)
+                            {
+                                preceding = type;
+                                break;
+                            }
+                        }
+                        if (preceding == opposite) resolved = opposite;
+                    }
+                    units[openIndex].ResolvedClass = resolved;
+                    units[i].ResolvedClass = resolved;
+                    break;
+                }
+            }
+        }
+
+        private static BidiClass StrongForBrackets(BidiClass type)
+        {
+            if (type == BidiClass.AL || type == BidiClass.EN || type == BidiClass.AN)
+                return BidiClass.R;
+            return type;
+        }
+
+        private static void ResolveNeutralTypes(List<BidiUnit> units)
+        {
+            for (var i = 0; i < units.Count;)
+            {
+                if (!IsNeutral(units[i].ResolvedClass)) { i++; continue; }
+                var start = i;
+                while (i < units.Count && IsNeutral(units[i].ResolvedClass)) i++;
+                var before = StrongForBrackets(start == 0 ? BidiClass.R : units[start - 1].ResolvedClass);
+                var after = StrongForBrackets(i == units.Count ? BidiClass.R : units[i].ResolvedClass);
+                var embedding = (units[start].Level & 1) == 0 ? BidiClass.L : BidiClass.R;
+                var resolved = before == after ? before : embedding;
+                for (var j = start; j < i; j++) units[j].ResolvedClass = resolved;
+            }
+        }
+
+        private static bool IsNeutral(BidiClass type)
+        {
+            return type == BidiClass.ON || type == BidiClass.WS
+                || type == BidiClass.S || type == BidiClass.BN;
+        }
+
+        private static void ResolveImplicitLevels(List<BidiUnit> units)
+        {
+            foreach (var unit in units)
+            {
+                if ((unit.Level & 1) != 0)
+                    unit.Level += unit.ResolvedClass == BidiClass.L
+                        || unit.ResolvedClass == BidiClass.EN
+                        || unit.ResolvedClass == BidiClass.AN ? 1 : 0;
+                else if (unit.ResolvedClass == BidiClass.R)
+                    unit.Level += 1;
+                else if (unit.ResolvedClass == BidiClass.EN || unit.ResolvedClass == BidiClass.AN)
+                    unit.Level += 2;
+            }
+        }
+
+        private static void ReorderVisual(List<BidiUnit> units)
+        {
+            var maximum = 1;
+            foreach (var unit in units) if (unit.Level > maximum) maximum = unit.Level;
+            for (var level = maximum; level >= 1; level--)
+            {
+                for (var start = 0; start < units.Count;)
+                {
+                    if (units[start].Level < level) { start++; continue; }
+                    var end = start + 1;
+                    while (end < units.Count && units[end].Level >= level) end++;
+                    units.Reverse(start, end - start);
+                    start = end;
+                }
+            }
+        }
+
+        private static BidiClass GetBidiClass(int codePoint)
+        {
+            if (codePoint >= 0x0660 && codePoint <= 0x0669
+                || codePoint >= 0x06F0 && codePoint <= 0x06F9)
+                return BidiClass.AN;
+            if (codePoint >= '0' && codePoint <= '9'
+                || codePoint >= 0xFF10 && codePoint <= 0xFF19)
+                return BidiClass.EN;
+            if (IsArabicCodePoint(codePoint)) return BidiClass.AL;
+            if (codePoint >= 0x0590 && codePoint <= 0x05FF
+                || codePoint >= 0x07C0 && codePoint <= 0x085F
+                || codePoint >= 0xFB1D && codePoint <= 0xFB4F)
+                return BidiClass.R;
+
+            var character = char.ConvertFromUtf32(codePoint);
+            var category = CharUnicodeInfo.GetUnicodeCategory(character, 0);
+            if (category == UnicodeCategory.NonSpacingMark
+                || category == UnicodeCategory.EnclosingMark
+                || category == UnicodeCategory.SpacingCombiningMark)
+                return BidiClass.NSM;
+            if (category == UnicodeCategory.SpaceSeparator
+                || category == UnicodeCategory.LineSeparator
+                || category == UnicodeCategory.ParagraphSeparator)
+                return BidiClass.WS;
+            if (category == UnicodeCategory.UppercaseLetter
+                || category == UnicodeCategory.LowercaseLetter
+                || category == UnicodeCategory.TitlecaseLetter
+                || category == UnicodeCategory.ModifierLetter
+                || category == UnicodeCategory.OtherLetter)
+                return BidiClass.L;
+            if (codePoint == '+' || codePoint == '-'
+                || codePoint == 0x2212 || codePoint == 0x207A || codePoint == 0x207B)
+                return BidiClass.ES;
+            if (codePoint == ',' || codePoint == '.' || codePoint == ':' || codePoint == '/'
+                || codePoint == 0x060C || codePoint == 0x066B || codePoint == 0x066C)
+                return BidiClass.CS;
+            if (codePoint == '%' || codePoint == 0x2030 || codePoint == 0x2031
+                || codePoint == '#' || codePoint == '$' || codePoint == 0x00A2
+                || codePoint == 0x00A3 || codePoint == 0x00A5 || codePoint == 0x20AC)
+                return BidiClass.ET;
+            if (category == UnicodeCategory.Control || category == UnicodeCategory.Format)
+                return BidiClass.BN;
+            return BidiClass.ON;
+        }
+
+        private static bool IsArabicCodePoint(int codePoint)
+        {
+            return codePoint >= 0x0600 && codePoint <= 0x06FF
+                || codePoint >= 0x0750 && codePoint <= 0x077F
+                || codePoint >= 0x0870 && codePoint <= 0x089F
+                || codePoint >= 0x08A0 && codePoint <= 0x08FF
+                || codePoint >= 0xFB50 && codePoint <= 0xFDFF
+                || codePoint >= 0xFE70 && codePoint <= 0xFEFF
+                || codePoint >= 0x1EE00 && codePoint <= 0x1EEFF;
+        }
+
+        private static bool TryGetBracket(int codePoint, out int paired, out bool opening)
+        {
+            switch (codePoint)
+            {
+                case '(': paired = ')'; opening = true; return true;
+                case ')': paired = '('; opening = false; return true;
+                case '[': paired = ']'; opening = true; return true;
+                case ']': paired = '['; opening = false; return true;
+                case '{': paired = '}'; opening = true; return true;
+                case '}': paired = '{'; opening = false; return true;
+                case '<': paired = '>'; opening = true; return true;
+                case '>': paired = '<'; opening = false; return true;
+                case 0x00AB: paired = 0x00BB; opening = true; return true;
+                case 0x00BB: paired = 0x00AB; opening = false; return true;
+                case 0x2039: paired = 0x203A; opening = true; return true;
+                case 0x203A: paired = 0x2039; opening = false; return true;
+                case 0x2045: paired = 0x2046; opening = true; return true;
+                case 0x2046: paired = 0x2045; opening = false; return true;
+                case 0x207D: paired = 0x207E; opening = true; return true;
+                case 0x207E: paired = 0x207D; opening = false; return true;
+                case 0x208D: paired = 0x208E; opening = true; return true;
+                case 0x208E: paired = 0x208D; opening = false; return true;
+                case 0x2308: paired = 0x2309; opening = true; return true;
+                case 0x2309: paired = 0x2308; opening = false; return true;
+                case 0x230A: paired = 0x230B; opening = true; return true;
+                case 0x230B: paired = 0x230A; opening = false; return true;
+                case 0x2329: paired = 0x232A; opening = true; return true;
+                case 0x232A: paired = 0x2329; opening = false; return true;
+                case 0x2768: paired = 0x2769; opening = true; return true;
+                case 0x2769: paired = 0x2768; opening = false; return true;
+                case 0x276A: paired = 0x276B; opening = true; return true;
+                case 0x276B: paired = 0x276A; opening = false; return true;
+                case 0x276C: paired = 0x276D; opening = true; return true;
+                case 0x276D: paired = 0x276C; opening = false; return true;
+                case 0x276E: paired = 0x276F; opening = true; return true;
+                case 0x276F: paired = 0x276E; opening = false; return true;
+                case 0x2770: paired = 0x2771; opening = true; return true;
+                case 0x2771: paired = 0x2770; opening = false; return true;
+                case 0x2772: paired = 0x2773; opening = true; return true;
+                case 0x2773: paired = 0x2772; opening = false; return true;
+                case 0x2774: paired = 0x2775; opening = true; return true;
+                case 0x2775: paired = 0x2774; opening = false; return true;
+                case 0x27E6: paired = 0x27E7; opening = true; return true;
+                case 0x27E7: paired = 0x27E6; opening = false; return true;
+                case 0x27E8: paired = 0x27E9; opening = true; return true;
+                case 0x27E9: paired = 0x27E8; opening = false; return true;
+                case 0x27EA: paired = 0x27EB; opening = true; return true;
+                case 0x27EB: paired = 0x27EA; opening = false; return true;
+                case 0x27EC: paired = 0x27ED; opening = true; return true;
+                case 0x27ED: paired = 0x27EC; opening = false; return true;
+                case 0x27EE: paired = 0x27EF; opening = true; return true;
+                case 0x27EF: paired = 0x27EE; opening = false; return true;
+                case 0x2983: paired = 0x2984; opening = true; return true;
+                case 0x2984: paired = 0x2983; opening = false; return true;
+                case 0x2985: paired = 0x2986; opening = true; return true;
+                case 0x2986: paired = 0x2985; opening = false; return true;
+                case 0x2987: paired = 0x2988; opening = true; return true;
+                case 0x2988: paired = 0x2987; opening = false; return true;
+                case 0x2989: paired = 0x298A; opening = true; return true;
+                case 0x298A: paired = 0x2989; opening = false; return true;
+                case 0x3008: paired = 0x3009; opening = true; return true;
+                case 0x3009: paired = 0x3008; opening = false; return true;
+                case 0x300A: paired = 0x300B; opening = true; return true;
+                case 0x300B: paired = 0x300A; opening = false; return true;
+                case 0x300C: paired = 0x300D; opening = true; return true;
+                case 0x300D: paired = 0x300C; opening = false; return true;
+                case 0x300E: paired = 0x300F; opening = true; return true;
+                case 0x300F: paired = 0x300E; opening = false; return true;
+                case 0x3010: paired = 0x3011; opening = true; return true;
+                case 0x3011: paired = 0x3010; opening = false; return true;
+                case 0x3014: paired = 0x3015; opening = true; return true;
+                case 0x3015: paired = 0x3014; opening = false; return true;
+                case 0x3016: paired = 0x3017; opening = true; return true;
+                case 0x3017: paired = 0x3016; opening = false; return true;
+                case 0x3018: paired = 0x3019; opening = true; return true;
+                case 0x3019: paired = 0x3018; opening = false; return true;
+                case 0x301A: paired = 0x301B; opening = true; return true;
+                case 0x301B: paired = 0x301A; opening = false; return true;
+                case 0xFF08: paired = 0xFF09; opening = true; return true;
+                case 0xFF09: paired = 0xFF08; opening = false; return true;
+                case 0xFF3B: paired = 0xFF3D; opening = true; return true;
+                case 0xFF3D: paired = 0xFF3B; opening = false; return true;
+                case 0xFF5B: paired = 0xFF5D; opening = true; return true;
+                case 0xFF5D: paired = 0xFF5B; opening = false; return true;
+                default: paired = 0; opening = false; return false;
+            }
+        }
+
+        private static int Mirror(int codePoint)
+        {
+            return TryGetBracket(codePoint, out var paired, out _) ? paired : codePoint;
         }
     }
 }

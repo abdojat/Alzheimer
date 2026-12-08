@@ -58,11 +58,55 @@ Pending rather than passed:
 - Command retry reconciliation, 60-minute mixed-platform soak and 60-minute
   Android device stability evidence.
 - Deterministic poor-network fault matrix and real proxy measurements.
-- Fresh Unity Play Mode run and physical reconnection/process-termination
+- All-green Unity Play Mode run and physical reconnection/process-termination
   acceptance.
 
 In-memory reconnection survives disconnects and process restarts only while the
 server process remains alive. It does not survive a complete server restart.
+
+## Arabic RTL and bidirectional rendering correction - 2026-12-09
+
+The Unity uGUI renderer previously reversed whole shaped strings and selectively
+reversed Latin/digit runs. That manual reordering put paired punctuation and
+numeric ranges in the wrong visual order. A shared display-only pipeline now
+keeps source/localized strings in logical order, shapes Arabic contextually, then
+resolves numeric and paired-bracket runs before visual reordering and mirroring.
+It preserves the source through refreshes and locale switches. Arabic text aligns
+to the right where appropriate; numeric/code inputs and Latin player names retain
+their left-to-right content and intended alignment.
+
+The web client continues to use browser-native RTL. Numeric ranges in the visual
+regression fixture and player names use native `<bdi dir="ltr">`/`<bdi>` isolation;
+the browser does not reverse text manually. Added missing Arabic connection and
+reaction-waiting messages, including `Connected to server.` and `Reaction: --`.
+
+Validation:
+
+- Unity `ClientLanguageTests`: 5 passed, zero failed.
+- Full Unity 6000.6.10f1 Play Mode run: 103 tests, 99 passed, 1 failed, and
+  3 opt-in checks skipped. The failure was
+  `SuspensionRetiresMembershipAndOldGenerationCallbacks` in the stability suite
+  (expected a null lobby after suspension, received a `LobbySnapshotV1`); no
+  reconnection or network code was changed for this RTL work.
+- Unity off-screen Arabic menu and gameplay-table previews were exported and
+  visually inspected at `../builds/design/unity-menu.png` and
+  `../builds/design/unity-table.png`. The menu preview shows the Arabic
+  `(1-4)`/`(2-10)` placeholders and RTL alignment; the table preview shows the
+  localized reaction-waiting status. These are Editor previews, not device
+  rendering or full-screen acceptance.
+- Web typecheck passed; `npm test` passed all 44 tests; `npm run test:e2e`
+  passed all 9 scenarios, including the Arabic visual regression.
+- `dotnet run --project tests/Alzheimer.SmokeTests`: all 1,869 assertions passed.
+- Unity produced the ARM64 development APK at
+  `../builds/validation/Alzheimer-rtl-fix.apk` (package
+  `com.yourstudio.alzheimer`, version 1.6.0/code 7, min SDK 26, target SDK 36).
+  The first attempt hit the host paging-file limit; an incremental retry passed.
+  `aapt` confirmed the package metadata and ARM64 ABI, `apksigner verify` passed,
+  and SHA-256 is
+  `58ae3784864d2664405d8bbe6a3c0387b66f438db06fc22953f218d9c4c47455`.
+
+The APK was not installed on a phone. Visual verification used the Unity Editor
+previews; this does not replace physical-device validation.
 
 ## Cross-platform typography refresh - 2026-12-07
 

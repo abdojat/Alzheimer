@@ -36,6 +36,7 @@ it("keeps hidden card faces out of markup and accessible names", () => {
 });
 it("renders English and Arabic control labels with identical translation keys", () => {
     expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());
+    expect(ar.errors.ConnectionRestored).toBe("تمت استعادة الاتصال.");
     wrap(<PlayingCard />, "ar");
     expect(screen.getByRole("button").getAttribute("aria-label")).toContain(
         "مخفية",

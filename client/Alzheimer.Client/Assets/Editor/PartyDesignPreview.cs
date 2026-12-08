@@ -19,7 +19,28 @@ namespace Alzheimer.Client.Editor
             AndroidLauncherIcons.Validate();
             Debug.Log("ALZHEIMER_PARTY_PREVIEWS_EXPORTED");
         }
-        private static void ExportScreen(string name, bool table)
+
+        [MenuItem("Alzheimer/Design/Export Arabic RTL Previews")]
+        public static void ExportArabic()
+        {
+            var previousLanguage = PlayerPrefs.GetString("Alzheimer.Language", "");
+            try
+            {
+                PlayerPrefs.SetString("Alzheimer.Language", "ar");
+                ExportScreen("menu", false, true);
+                ExportScreen("table", true);
+                AndroidLauncherIcons.Validate();
+                Debug.Log("ALZHEIMER_PARTY_ARABIC_PREVIEWS_EXPORTED");
+            }
+            finally
+            {
+                if (previousLanguage == "") PlayerPrefs.DeleteKey("Alzheimer.Language");
+                else PlayerPrefs.SetString("Alzheimer.Language", previousLanguage);
+                PlayerPrefs.Save();
+            }
+        }
+
+        private static void ExportScreen(string name, bool table, bool showRangePlaceholders = false)
         {
             var scene = EditorSceneManager.NewPreviewScene();
             RenderTexture target = null;
@@ -42,7 +63,14 @@ namespace Alzheimer.Client.Editor
                 var scaler = root.GetComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
                 scaler.referenceResolution = new Vector2(1920, 1080);
                 if (table) root.AddComponent<GameTableScreen>().Initialize(root);
-                else root.AddComponent<MainMenuScreen>().Initialize(root);
+                else
+                {
+                    root.AddComponent<MainMenuScreen>().Initialize(root);
+                    if (showRangePlaceholders)
+                        foreach (var input in root.GetComponentsInChildren<InputField>(true))
+                            if (input.name == "DeckCount" || input.name == "MaxPlayers")
+                                input.text = "";
+                }
                 // Preview scenes do not run the runtime label colour synchronizer.
                 foreach (var button in root.GetComponentsInChildren<Button>(true))
                 {

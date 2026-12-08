@@ -113,5 +113,84 @@ test("Arabic renders RTL while table geometry and cards keep LTR", async ({
         page.getByRole("link", { name: "العب الآن", exact: true }),
     ).toBeVisible();
     await page.getByRole("link", { name: "العب الآن", exact: true }).click();
-    await expect(page.getByLabel("اسمك")).toBeVisible();
+    const nameInput = page.getByLabel("اسمك");
+    await expect(nameInput).toBeVisible();
+    await expect(nameInput).toHaveAttribute("dir", "auto");
+    await nameInput.fill("اللاعب أحمد [متصل]");
+    await expect(nameInput).toHaveValue("اللاعب أحمد [متصل]");
+    await nameInput.fill("3bdojat_14");
+    await expect(nameInput).toHaveValue("3bdojat_14");
+
+    const codeInput = page.getByLabel("رمز الغرفة");
+    await expect(codeInput).toHaveAttribute("dir", "ltr");
+    await codeInput.fill("012345");
+    await expect(codeInput).toHaveValue("012345");
+    await expect(page.locator("select").first()).toHaveAttribute("dir", "ltr");
+
+    const samples = [
+        "عدد الرزم (1-4)",
+        "عدد اللاعبين (2-10)",
+        "رمز الغرفة: 012345",
+        "اللاعب (Ahmed)",
+        "اللاعب (3bdojat_14)",
+        "النقاط: 100",
+        "النسبة: 50%",
+        "الوقت المتبقي (30 ثانية)",
+        "اللاعب أحمد [متصل]",
+        "العربية / English",
+    ];
+    await page.evaluate((logicalStrings) => {
+        const preview = document.createElement("section");
+        preview.dataset.testid = "rtl-text-preview";
+        preview.lang = "ar";
+        preview.dir = "rtl";
+        Object.assign(preview.style, {
+            position: "fixed",
+            zIndex: "9999",
+            top: "12px",
+            right: "12px",
+            width: "min(520px, calc(100vw - 24px))",
+            padding: "16px",
+            background: "#fff3dc",
+            color: "#172c24",
+            font: "20px/1.5 sans-serif",
+        });
+        for (const logicalString of logicalStrings) {
+            const line = document.createElement("p");
+            for (const part of logicalString.split(/(\d+-\d+)/g)) {
+                if (/^\d+-\d+$/.test(part)) {
+                    const range = document.createElement("bdi");
+                    range.dir = "ltr";
+                    range.textContent = part;
+                    line.append(range);
+                } else {
+                    line.append(document.createTextNode(part));
+                }
+            }
+            line.style.margin = "0";
+            line.style.color = "inherit";
+            preview.append(line);
+        }
+        document.body.append(preview);
+    }, samples);
+    const preview = page.getByTestId("rtl-text-preview");
+    await expect(preview.locator("p")).toHaveCount(samples.length);
+    for (const [index, sample] of samples.entries()) {
+        await expect(preview.locator("p").nth(index)).toHaveText(sample);
+    }
+    await expect(preview.locator("p").first()).toHaveCSS(
+        "color",
+        "rgb(23, 44, 36)",
+    );
+    expect(await preview.evaluate((element) => {
+        const lines = [...element.children].map((line) => line.getBoundingClientRect());
+        return lines.every((line, index) =>
+            line.width <= element.clientWidth
+            && (index === 0 || lines[index - 1].bottom <= line.top)
+        );
+    })).toBe(true);
+    await page.screenshot({
+        path: "test-results/rtl-text-regression-arabic.png",
+        fullPage: false,
+    });
 });

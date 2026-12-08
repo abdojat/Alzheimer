@@ -342,7 +342,9 @@ namespace Alzheimer.Client.UI
             textRect.offsetMax = new Vector2(-18f, -8f);
             var text = textObject.AddComponent<Text>();
             text.text = "";
-            GameTheme.StyleText(text, false, TypographyWeight.Medium);
+            var numericInput = name == "DeckCount" || name == "MaxPlayers" || name == "RoomCode";
+            GameTheme.StyleText(text, false, TypographyWeight.Medium,
+                numericInput ? TextDirection.LeftToRight : TextDirection.Auto);
             text.fontSize = 34;
             text.color = GameTheme.Background;
             text.alignment = TextAnchor.MiddleLeft;

@@ -299,7 +299,7 @@ export class GameConnection {
                     useGameStore.setState({
                         status: "connected",
                         error: null,
-                        notice: "Connection restored",
+                        notice: "ConnectionRestored",
                     });
                     return true;
                 } catch {

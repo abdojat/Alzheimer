@@ -11,6 +11,12 @@ namespace Alzheimer.Client.UI
         Bold = 700
     }
 
+    public enum TextDirection
+    {
+        Auto,
+        LeftToRight
+    }
+
     // Party-paper tokens, mirrored in web/src/index.css. No game state belongs here.
     public static class GameTheme
     {
@@ -62,11 +68,13 @@ namespace Alzheimer.Client.UI
             return font ?? SymbolFont;
         }
 
-        public static void StyleText(Text text, bool display = false, TypographyWeight? weight = null)
+        public static void StyleText(Text text, bool display = false, TypographyWeight? weight = null,
+            TextDirection direction = TextDirection.Auto)
         {
             var typography = text.GetComponent<PartyTextTypography>() ?? text.gameObject.AddComponent<PartyTextTypography>();
             typography.Display = display;
             typography.Weight = weight ?? (display ? TypographyWeight.SemiBold : TypographyWeight.Regular);
+            typography.Direction = direction;
             typography.Refresh();
         }
 

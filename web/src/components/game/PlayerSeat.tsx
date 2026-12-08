@@ -62,11 +62,11 @@ export function PlayerSeat({
                         onClick={onExpand}
                         title={player.displayName}
                     >
-                        {player.displayName}
+                        <bdi>{player.displayName}</bdi>
                     </button>
                 ) : (
                     <strong title={player.displayName}>
-                        {player.displayName}
+                        <bdi>{player.displayName}</bdi>
                     </strong>
                 )}
                 {local && <small>{t("you")}</small>}

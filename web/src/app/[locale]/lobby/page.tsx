@@ -67,7 +67,7 @@ export default function Lobby() {
                             <li key={p.playerId}>
                                 <span>
                                     <Users size={18} />
-                                    {p.displayName}
+                                    <bdi>{p.displayName}</bdi>
                                     {p.playerId === id && (
                                         <small>{t("you")}</small>
                                     )}
@@ -118,6 +118,7 @@ export default function Lobby() {
                         {t("displayName")}
                         <input
                             disabled={!hydrated || pending}
+                            dir="auto"
                             autoComplete="nickname"
                             maxLength={24}
                             value={name}
@@ -131,6 +132,7 @@ export default function Lobby() {
                                 {t("deckCount")}
                                 <select
                                     disabled={!hydrated || pending}
+                                    dir="ltr"
                                     value={decks}
                                     onChange={(e) => setDecks(+e.target.value)}
                                 >
@@ -143,6 +145,7 @@ export default function Lobby() {
                                 {t("maxPlayers")}
                                 <select
                                     disabled={!hydrated || pending}
+                                    dir="ltr"
                                     value={players}
                                     onChange={(e) =>
                                         setPlayers(+e.target.value)

@@ -1346,7 +1346,7 @@ html[data-reduced-motion="true"] *::after {
     --muted: var(--surface-muted);
     --accent: var(--surface-accent);
 }
-input, select { background: var(--cream); color: var(--green); accent-color: var(--green); }
+input, select { background: var(--cream); color: var(--green); accent-color: var(--green); text-align: start; }
 input::placeholder { color: var(--green); opacity: 1; }
 .site-header { background: var(--green); color: var(--cream); }
 .primary:hover:not(:disabled) { background: var(--hover); }

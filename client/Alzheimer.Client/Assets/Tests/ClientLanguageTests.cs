@@ -1,6 +1,9 @@
+using System.Collections;
 using Alzheimer.Client.UI;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 public class ClientLanguageTests
 {
@@ -51,6 +54,89 @@ public class ClientLanguageTests
     }
 
     [Test]
+    public void ArabicVisualTextKeepsBracketedNumbersAndLatinRunsInOrder()
+    {
+        var old = PlayerPrefs.GetString("Alzheimer.Language", "");
+        try
+        {
+            PlayerPrefs.SetString("Alzheimer.Language", "ar");
+            var cases = new[]
+            {
+                new[] { "عدد الرزم (1-4)", "(1-4)" },
+                new[] { "عدد اللاعبين (2-10)", "(2-10)" },
+                new[] { "رمز الغرفة: 012345", "012345" },
+                new[] { "اللاعب (Ahmed)", "(Ahmed)" },
+                new[] { "اللاعب (3bdojat_14)", "(3bdojat_14)" },
+                new[] { "اللاعب Alice 50%", "Alice 50%" },
+                new[] { "النقاط: 100", "100" },
+                new[] { "النسبة: 50%", "50%" },
+                new[] { "الوقت المتبقي (30 ثانية)", "30" },
+                new[] { "اللاعب أحمد [متصل]", "[" },
+                new[] { "العربية / English", "English" }
+            };
+
+            foreach (var testCase in cases)
+            {
+                var visual = ClientLanguage.Shape(testCase[0]);
+                StringAssert.Contains(testCase[1], visual, testCase[0]);
+            }
+
+            var shaped = ClientLanguage.Shape("العربية / English");
+            Assert.IsTrue(ContainsArabicPresentationForm(shaped));
+            StringAssert.Contains("]", ClientLanguage.Shape("اللاعب أحمد [متصل]"));
+            Assert.AreEqual("عدد الرزم (1-4)", ClientLanguage.Translate("Deck count (1-4)"));
+            Assert.AreEqual("تم الاتصال بالخادم.", ClientLanguage.Translate("Connected to server."));
+            Assert.AreEqual("الرمي: --", ClientLanguage.Translate("Reaction: --"));
+        }
+        finally
+        {
+            if (old == "") PlayerPrefs.DeleteKey("Alzheimer.Language");
+            else PlayerPrefs.SetString("Alzheimer.Language", old);
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator RuntimeRenderingIsStableAcrossRefreshesAndLanguageChanges()
+    {
+        var old = PlayerPrefs.GetString("Alzheimer.Language", "");
+        var logicalText = "Deck count (1-4)";
+        var gameObject = new GameObject("ArabicTextRegression", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        try
+        {
+            PlayerPrefs.SetString("Alzheimer.Language", "ar");
+            var text = gameObject.GetComponent<Text>();
+            text.alignment = TextAnchor.MiddleLeft;
+            text.text = logicalText;
+            GameTheme.StyleText(text);
+            yield return null;
+
+            var visualText = text.text;
+            Assert.AreNotEqual(logicalText, visualText);
+            Assert.AreEqual(TextAnchor.MiddleRight, text.alignment);
+            for (var i = 0; i < 3; i++)
+            {
+                yield return null;
+                Assert.AreEqual(visualText, text.text);
+            }
+
+            PlayerPrefs.SetString("Alzheimer.Language", "en");
+            yield return null;
+            Assert.AreEqual(logicalText, text.text);
+            Assert.AreEqual(TextAnchor.MiddleLeft, text.alignment);
+            PlayerPrefs.SetString("Alzheimer.Language", "ar");
+            yield return null;
+            Assert.AreEqual(visualText, text.text);
+            Assert.AreEqual(TextAnchor.MiddleRight, text.alignment);
+        }
+        finally
+        {
+            Object.Destroy(gameObject);
+            if (old == "") PlayerPrefs.DeleteKey("Alzheimer.Language");
+            else PlayerPrefs.SetString("Alzheimer.Language", old);
+        }
+    }
+
+    [Test]
     public void TypographyUsesStaticWeightsAndArabicForMixedScriptText()
     {
         var title = GameTheme.FontFor("ALZHEIMER", true, TypographyWeight.Bold);
@@ -68,5 +154,13 @@ public class ClientLanguageTests
         Assert.IsTrue(mixedArabic.HasCharacter('1'));
         Assert.IsNotNull(GameTheme.InputFont);
         Assert.IsNotNull(GameTheme.SymbolFont);
+    }
+
+    private static bool ContainsArabicPresentationForm(string value)
+    {
+        foreach (var character in value)
+            if (character >= '\uFB50' && character <= '\uFEFF')
+                return true;
+        return false;
     }
 }

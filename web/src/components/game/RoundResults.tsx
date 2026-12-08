@@ -59,7 +59,7 @@ export function RoundResults({
                     <tbody>
                         {[...result.scores].sort((a, b) => a.cumulativeScore - b.cumulativeScore).map((s) => (
                             <tr key={s.playerId}>
-                                <th>{view.matchCompleted && view.winnerPlayerIds.includes(s.playerId) ? "\u{1F3C6} " : ""}{name(s.playerId)}</th>
+                                <th>{view.matchCompleted && view.winnerPlayerIds.includes(s.playerId) ? "\u{1F3C6} " : ""}<bdi>{name(s.playerId)}</bdi></th>
                                 <td>{s.baseScore}</td>
                                 <td>{s.adjustedRoundScore}</td>
                                 <td>{s.cumulativeScore}</td>
@@ -70,7 +70,7 @@ export function RoundResults({
             </div>
             {result.revealedHands.map((hand) => (
                 <section key={hand.playerId} className="result-hand">
-                    <strong>{name(hand.playerId)}</strong>
+                    <strong><bdi>{name(hand.playerId)}</bdi></strong>
                     <div className="hand-cards" dir="ltr">
                         {hand.cards.map((card) => (
                             <PlayingCard

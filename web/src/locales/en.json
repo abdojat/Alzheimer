@@ -135,6 +135,7 @@
         "RequestFailed": "The request failed. Check the room code, capacity and connection. Active games cannot be joined.",
         "ConnectionLost": "Connection lost. The room cannot be resumed. An active match closes for everyone; return to the lobby to create a new room.",
         "RoomClosed": "The room closed because a player left or disconnected. Create or join a new room.",
+        "ConnectionRestored": "Connection restored.",
         "ConfigUnavailable": "Server configuration could not be loaded.",
         "Rejected": "The server rejected this action. Check the latest table state and try again.",
         "HostOnly": "Only the host can start the game.",
