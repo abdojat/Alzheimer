@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 9fb8de371a51f734999e8acf8ba96881
+guid: 61ca62f2586563e4599ef31f09712c6c
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,14 +9,14 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Lilita One
+  - Playpen Sans Arabic
   fallbackFontReferences: []
-  customCharacters: 
+  customCharacters:
   fontRenderingMode: 0
   ascentCalculationMode: 1
   useLegacyBoundsCalculation: 0
   shouldRoundAdvanceValue: 1
   subsetRecipes: []
-  userData: 
-  assetBundleName: 
-  assetBundleVariant: 
+  userData:
+  assetBundleName:
+  assetBundleVariant:

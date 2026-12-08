@@ -1339,7 +1339,7 @@ namespace Alzheimer.Client.UI
             go.transform.SetParent(_actionParent, false);
             var text = go.AddComponent<Text>();
             text.text = value;
-            GameTheme.StyleText(text);
+            GameTheme.StyleText(text, false, TypographyWeight.Medium);
             text.fontSize = 23;
             text.color = GameTheme.Card;
             text.alignment = TextAnchor.MiddleLeft;
@@ -1489,7 +1489,14 @@ namespace Alzheimer.Client.UI
             rect.sizeDelta = new Vector2(800f, 100f);
             var text = go.AddComponent<Text>();
             text.text = value;
-            GameTheme.StyleText(text, fontSize >= 38 || name == "Label");
+            var display = fontSize >= 38 || name == "Label" || name == "PileLabel" || name == "CardLabel";
+            var weight = name == "CardLabel" ? TypographyWeight.Bold
+                : name == "Label" || name == "PileLabel" || fontSize >= 38 ? TypographyWeight.SemiBold
+                : name == "Players" || name == "ReactionTimer" || name == "KingSwapNotice"
+                    || name == "Status" || name == "DrawnCardReveal" || name == "RoundResultDetails"
+                    ? TypographyWeight.Medium
+                    : TypographyWeight.Regular;
+            GameTheme.StyleText(text, display, weight);
             text.fontSize = fontSize;
             if (fontSize >= 38)
             {

@@ -29,6 +29,7 @@ namespace Alzheimer.Client.UI
             _outline.effectDistance = new Vector2(2, -2);
             _outline.useGraphicAlpha = false;
             _name = RoundTableLayout.Label(transform, "SeatStatus", 22);
+            GameTheme.StyleText(_name, true, TypographyWeight.Medium);
             _name.rectTransform.anchorMin = new Vector2(0f, 0.7f);
             _name.rectTransform.anchorMax = Vector2.one;
             _name.rectTransform.offsetMin = _name.rectTransform.offsetMax = Vector2.zero;

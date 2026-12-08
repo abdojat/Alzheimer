@@ -1,5 +1,31 @@
 # Alzheimer — implementation roadmap and verified status
 
+## Cross-platform typography refresh - 2026-12-07
+
+Replaced the bundled display, body and Arabic fonts in the React web app and
+Unity client with Fredoka, DM Sans and Playpen Sans Arabic. Web WOFF2 subsets and
+static Unity TTF weights are bundled locally with their SIL Open Font Licenses.
+Typography roles, script-aware font selection, Arabic shaping/bidi behavior,
+Unity font caching/fallbacks and the dedicated card-symbol font are preserved.
+No gameplay, networking, colors, scenes or card designs were changed.
+
+Executed validation:
+
+- In `web/`, `npm run typecheck`, `npm test` (44 tests), and `npm run build`
+  passed.
+- In `web/`, `npm run test:e2e`: all nine browser scenarios passed, including
+  Arabic local typography/mobile settings, gameplay, lobby and layout coverage.
+- Unity 6000.6.10f1 Play Mode Test Runner: 101 total, 98 passed, zero failed,
+  three opt-in live-server/device tests skipped. Typography font selection and
+  mixed Arabic/English coverage passed. Unity generated and imported metadata
+  for all 11 bundled TTF assets.
+- `dotnet run --project tests/Alzheimer.SmokeTests`: all 1,869 assertions passed.
+
+An Android build, on-device rendering check and full manual visual review across
+all screens were not performed for this typography change. The web E2E suite
+passed, but it does not replace those checks.
+
+
 ## Release v1.4.0: numeric room codes - 2026-12-04
 
 The owner requested numeric room codes, GitHub publication, installation on the

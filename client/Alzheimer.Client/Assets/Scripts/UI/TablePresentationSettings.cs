@@ -44,7 +44,7 @@ namespace Alzheimer.Client.UI
             if (label != null)
                 label.color = !button.IsInteractable() ? GameTheme.DisabledText
                     : Secondary ? GameTheme.Card : GameTheme.Ink;
-            if (label != null) label.font = GameTheme.FontFor(label.text, true);
+            if (label != null) label.font = GameTheme.FontFor(label.text, true, TypographyWeight.SemiBold);
         }
     }
 

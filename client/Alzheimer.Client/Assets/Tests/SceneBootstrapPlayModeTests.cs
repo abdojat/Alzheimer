@@ -88,7 +88,7 @@ namespace Alzheimer.Client.Tests
                 Assert.That(create.targetGraphic, Is.Not.Null);
                 Assert.That(create.GetComponent<Image>().type, Is.EqualTo(Image.Type.Sliced));
                 Assert.That(create.GetComponent<Image>().sprite.border.x, Is.GreaterThan(0));
-                Assert.That(create.GetComponentInChildren<Text>().font, Is.EqualTo(GameTheme.DisplayFont));
+                Assert.That(create.GetComponentInChildren<Text>().font, Is.EqualTo(GameTheme.ButtonFont));
                 Assert.That(GameTheme.BodyFont, Is.Not.Null);
                 Assert.That(GameTheme.ArabicFont, Is.Not.Null);
                 Assert.That(root.transform.Find("Background/RoomPaper").GetComponent<Image>().raycastTarget, Is.False);

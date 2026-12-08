@@ -342,7 +342,7 @@ namespace Alzheimer.Client.UI
             textRect.offsetMax = new Vector2(-18f, -8f);
             var text = textObject.AddComponent<Text>();
             text.text = "";
-            GameTheme.StyleText(text);
+            GameTheme.StyleText(text, false, TypographyWeight.Medium);
             text.fontSize = 34;
             text.color = GameTheme.Background;
             text.alignment = TextAnchor.MiddleLeft;
@@ -356,7 +356,7 @@ namespace Alzheimer.Client.UI
             placeholderRect.offsetMax = new Vector2(-18f, -8f);
             var placeholderText = placeholderObject.AddComponent<Text>();
             placeholderText.text = placeholder;
-            GameTheme.StyleText(placeholderText);
+            GameTheme.StyleText(placeholderText, false, TypographyWeight.Medium);
             placeholderText.fontSize = 30;
             placeholderText.color = GameTheme.Background;
 
@@ -388,7 +388,12 @@ namespace Alzheimer.Client.UI
             rect.sizeDelta = new Vector2(800f, 100f);
             var text = go.AddComponent<Text>();
             text.text = value;
-            GameTheme.StyleText(text, fontSize >= 38 || name == "Label");
+            var display = fontSize >= 38 || name == "Label";
+            var weight = name == "Title" ? TypographyWeight.Bold
+                : name == "Label" || fontSize >= 38 ? TypographyWeight.SemiBold
+                : name == "Status" || name == "Lobby" ? TypographyWeight.Medium
+                : TypographyWeight.Regular;
+            GameTheme.StyleText(text, display, weight);
             text.fontSize = fontSize;
             if (fontSize >= 38)
             {
@@ -416,7 +421,6 @@ namespace Alzheimer.Client.UI
             ButtonAppearance.Apply(button);
 
             var text = CreateText(go.transform, "Label", label, fontSize);
-            text.font = GameTheme.DisplayFont;
             text.color = GameTheme.Background;
             var textRect = text.rectTransform;
             textRect.anchorMin = Vector2.zero;
@@ -429,6 +433,7 @@ namespace Alzheimer.Client.UI
         private static void AddCaption(Transform parent, string label, float x, float y)
         {
             var text = CreateText(parent, label, label, 22);
+            GameTheme.StyleText(text, false, TypographyWeight.Medium);
             text.color = GameTheme.Surface;
             SetAnchored(text.rectTransform, new Vector2(x, y), new Vector2(x, y), new Vector2(700f, 40f));
         }

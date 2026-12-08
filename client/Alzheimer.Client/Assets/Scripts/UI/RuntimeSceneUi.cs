@@ -32,7 +32,7 @@ namespace Alzheimer.Client.UI
             var label = new GameObject("Message", typeof(RectTransform), typeof(UnityEngine.UI.Text));
             label.transform.SetParent(panel.transform, false);
             var text = label.GetComponent<UnityEngine.UI.Text>();
-            GameTheme.StyleText(text);
+            GameTheme.StyleText(text, false, TypographyWeight.Medium);
             text.fontSize = 30; text.resizeTextForBestFit = true;
             text.resizeTextMinSize = 18; text.resizeTextMaxSize = 30;
             text.alignment = TextAnchor.MiddleCenter; text.color = GameTheme.Ink;
@@ -91,6 +91,7 @@ namespace Alzheimer.Client.UI
     internal sealed class PartyTextTypography : MonoBehaviour
     {
         public bool Display;
+        public TypographyWeight Weight = TypographyWeight.Regular;
         private string _last;
         private string _source;
         private bool _arabic;
@@ -101,7 +102,7 @@ namespace Alzheimer.Client.UI
             if (_text.text != _last) _source = _text.text;
             _arabic = ClientLanguage.Arabic;
             var translated = ClientLanguage.Translate(_source);
-            _text.font = GameTheme.FontFor(translated, Display);
+            _text.font = GameTheme.FontFor(translated, Display, Weight);
             _last = ClientLanguage.Shape(translated);
             _text.text = _last;
         }

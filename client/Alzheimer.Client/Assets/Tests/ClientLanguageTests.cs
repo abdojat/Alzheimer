@@ -49,4 +49,24 @@ public class ClientLanguageTests
             else PlayerPrefs.SetString("Alzheimer.Language", old);
         }
     }
+
+    [Test]
+    public void TypographyUsesStaticWeightsAndArabicForMixedScriptText()
+    {
+        var title = GameTheme.FontFor("ALZHEIMER", true, TypographyWeight.Bold);
+        var button = GameTheme.FontFor("CREATE ROOM", true, TypographyWeight.SemiBold);
+        var playerName = GameTheme.FontFor("Guest", true, TypographyWeight.Medium);
+        var score = GameTheme.FontFor("123", true, TypographyWeight.Bold);
+        var mixedArabic = GameTheme.FontFor("مرحبا Alice 123", true, TypographyWeight.Medium);
+
+        Assert.AreSame(GameTheme.DisplayFont, title);
+        Assert.AreSame(GameTheme.ButtonFont, button);
+        Assert.AreSame(GameTheme.PlayerNameFont, playerName);
+        Assert.AreSame(GameTheme.ScoreFont, score);
+        Assert.IsTrue(mixedArabic.HasCharacter('\u0645'));
+        Assert.IsTrue(mixedArabic.HasCharacter('A'));
+        Assert.IsTrue(mixedArabic.HasCharacter('1'));
+        Assert.IsNotNull(GameTheme.InputFont);
+        Assert.IsNotNull(GameTheme.SymbolFont);
+    }
 }
