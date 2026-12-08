@@ -50,8 +50,8 @@ namespace Alzheimer.Client.Editor
                 NamedBuildTarget.Android,
                 "com.yourstudio.alzheimer");
             PlayerSettings.productName = "Alzheimer";
-            PlayerSettings.bundleVersion = "1.5.1";
-            PlayerSettings.Android.bundleVersionCode = 6;
+            PlayerSettings.bundleVersion = "1.6.0";
+            PlayerSettings.Android.bundleVersionCode = 7;
             ConfigureLandscapeOrientation();
             PlayerSettings.SetScriptingBackend(
                 NamedBuildTarget.Android,
