@@ -124,9 +124,11 @@
     "connection": {
         "idle": "Ready to play",
         "connecting": "Connecting · the server may be waking up…",
+        "reconnecting": "Reconnecting to your room…",
         "connected": "Connected",
         "failed": "Connection failed",
-        "lost": "Connection lost"
+        "lost": "Connection lost",
+        "expired": "Room recovery expired"
     },
     "errors": {
         "MissingServerUrl": "Set NEXT_PUBLIC_ALZHEIMER_SERVER_URL to the server origin to connect.",
@@ -136,6 +138,7 @@
         "ConnectionLost": "Connection lost. The room cannot be resumed. An active match closes for everyone; return to the lobby to create a new room.",
         "RoomClosed": "The room closed because a player left or disconnected. Create or join a new room.",
         "ConnectionRestored": "Connection restored.",
+        "ReconnectionFailed": "Could not reconnect to your room.",
         "ConfigUnavailable": "Server configuration could not be loaded.",
         "Rejected": "The server rejected this action. Check the latest table state and try again.",
         "HostOnly": "Only the host can start the game.",
