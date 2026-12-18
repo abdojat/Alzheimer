@@ -21,6 +21,15 @@ jobs:
           $project = Join-Path $env:GITHUB_WORKSPACE 'server/Alzheimer.Server'
           $server = Start-Process dotnet -ArgumentList @('run', '--project', ('"' + $project + '"'), '--no-launch-profile', '--urls', 'http://localhost:18765') -WindowStyle Hidden -PassThru -RedirectStandardOutput builds/validation/android-ci-server.log -RedirectStandardError builds/validation/android-ci-server-error.log
           $server.Id | Set-Content builds/validation/android-ci-server.pid
+      - name: Android build profile checks (no signing secrets)
+        shell: pwsh
+        run: |
+          $project = Join-Path $env:GITHUB_WORKSPACE 'client/Alzheimer.Client'
+          $log = Join-Path $env:GITHUB_WORKSPACE 'builds/validation/android-ci-profile.log'
+          if (Test-Path $log) { Remove-Item $log -Force }
+          $arguments = @('-batchmode', '-nographics', '-quit', '-projectPath', ('"' + $project + '"'), '-executeMethod', 'Alzheimer.Client.Editor.BuildAndroid.ValidateBuildProfiles', '-logFile', ('"' + $log + '"'))
+          $process = Start-Process $env:UNITY_EDITOR_PATH -ArgumentList $arguments -WindowStyle Hidden -PassThru -Wait
+          if ($process.ExitCode -ne 0 -or !(Test-Path $log) -or !(Select-String -LiteralPath $log -Pattern 'ALZHEIMER_ANDROID_PROFILE_CHECKS_PASSED' -SimpleMatch -Quiet)) { throw 'Android build profile checks failed' }
       - name: Play Mode compilation and regressions
         shell: pwsh
         run: |
@@ -37,7 +46,7 @@ jobs:
       - name: Development APK
         shell: pwsh
         run: ./client/Alzheimer.Client/build-android.ps1 -UnityExe $env:UNITY_EDITOR_PATH -BuildMode Development
-      - name: Release APK (runner signing configuration)
+      - name: Release APK (non-development, debug-signed)
         shell: pwsh
         run: ./client/Alzheimer.Client/build-android.ps1 -UnityExe $env:UNITY_EDITOR_PATH -BuildMode Release
       - uses: actions/upload-artifact@v4
@@ -46,8 +55,12 @@ jobs:
           name: android-validation
           path: |
             builds/validation/android-ci*
-            builds/android/*
-            client/Alzheimer.Client/build-android-*.log
+            builds/android/Alzheimer.apk
+            builds/android/Alzheimer.apk.sha256
+            builds/android/Alzheimer-release.apk
+            builds/android/Alzheimer-release.apk.sha256
+            client/Alzheimer.Client/build-android-Development.log
+            client/Alzheimer.Client/build-android-Release.log
       - name: Stop test server
         if: always()
         shell: pwsh

@@ -1,5 +1,41 @@
 # Alzheimer — implementation roadmap and verified status
 
+## P4A — Google Play release engineering (v1.6.2)
+
+Implemented on the release-engineering branch, without modifying gameplay or the
+published v1.6.2 APK/tag:
+
+- Separate Play build profile: proposed permanent package
+  `com.abdojat.alzheimer`, version name 1.6.2, explicit first version code 10,
+  API 36 target, API 26 minimum, ARM64 IL2CPP, HTTPS and AAB output.
+- Existing Development/Release APK commands retain their current package,
+  version code 9, debug signature, server and build modes.
+- Play builds require a local clean checkout, an external keystore, a matching
+  public certificate and masked password prompts; process-scoped signing
+  inputs are cleared and Play output is staged until its signature verifies.
+  This is not a guarantee of zero credentials in Unity/Gradle private intermediates:
+  the owner must use an access-controlled disposable checkout.
+- Explicit artifact allowlist for the existing manually dispatched licensed
+  runner; no production signing secrets are allowed on that runner.
+- Android/browser soak fixture accepts the Play package without changing its
+  default legacy package or foreground safety check.
+
+Executed in the cloud checkout substitute (no Unity, PowerShell or .NET installed):
+`python scripts/test-play-bundle-verifier.py` passed all nine disposable Java
+signature fixtures. `node --check scripts/android-browser-soak.cjs` passed.
+The fixtures are synthetic archives, not player builds. The hosted preflight
+workflow and Unity profile self-checks are added but are not claimed as passed
+until independently executed.
+
+Still pending: licensed Unity compile/profile self-check and Play Mode run, fresh
+legacy APKs, owner-created upload key, first actual AAB + bundletool metadata and
+16 KB native-library validation, Play Console package registration/App Signing,
+internal install and update, physical recovery and 60-minute mixed-platform soak,
+and privacy/production approval. Do not equate packaging with P4 completion.
+
+See [Google Play release engineering](GOOGLE_PLAY_RELEASE.md) for exact commands
+and the owner-only release gates.
+
 ## v1.6.2 reconnection fixes
 
 - Unity discards snapshots, pending commands and callbacks from the old

@@ -349,6 +349,10 @@ adb install -r D:\Users\abdal\Desktop\Alzheimer\builds\android\Alzheimer.apk
 
 Generated `Library`, `Temp`, `Logs`, build folders, APK/AAB files, and caches are excluded by `.gitignore`.
 
+### Google Play bundle (local release signing)
+
+The new `Play` profile builds a separately packaged, upload-key-signed Android App Bundle without changing either legacy APK workflow. The initial proposed Play identity is `com.abdojat.alzheimer`, version 1.6.2/code 10; check package availability before registering it in Play Console. The existing APK package and v1.6.2 GitHub release are unchanged. See [Google Play release engineering](docs/GOOGLE_PLAY_RELEASE.md) for private key creation, build commands, verification, internal testing and remaining release gates. This is implementation, not evidence that Unity has built or Play has accepted an AAB.
+
 ## Suggested repository layout after importing Unity
 
 ```text

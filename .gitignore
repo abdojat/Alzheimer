@@ -46,3 +46,13 @@ web/*.tsbuildinfo
 # Generated per-build provenance, loaded by the Android diagnostics ring.
 client/Alzheimer.Client/Assets/Resources/client-build.txt
 client/Alzheimer.Client/Assets/Resources/client-build.txt.meta
+
+# Android upload signing material (keep the real key physically outside Git)
+*.jks
+*.keystore
+*.p12
+*.pfx
+*-private.pem
+*.aab.*
+/signing/
+/secrets/
