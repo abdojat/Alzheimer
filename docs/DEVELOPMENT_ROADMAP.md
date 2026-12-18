@@ -11,8 +11,9 @@
 - Browser recovery retries when the old transport still holds the seat and
   clears cached state when the recovery window expires.
 - Core smoke, SignalR integration, browser type checking and browser unit tests
-  passed. SignalR coverage includes restoring the reaction deadline on both
-  clients and removing memberships after the recovery window expires.
+  passed, along with all nine browser end-to-end scenarios. SignalR coverage
+  includes restoring the reaction deadline on both clients and removing
+  memberships after the recovery window expires.
 - Run Unity Play Mode on the licensed runner and verify backgrounding,
   force-stop/relaunch and mixed Android–browser recovery on a physical device.
 
