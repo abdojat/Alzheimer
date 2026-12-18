@@ -23,9 +23,17 @@ published v1.6.2 APK/tag:
 Executed in the cloud checkout substitute (no Unity, PowerShell or .NET installed):
 `python scripts/test-play-bundle-verifier.py` passed all nine disposable Java
 signature fixtures. `node --check scripts/android-browser-soak.cjs` passed.
-The fixtures are synthetic archives, not player builds. The hosted preflight
-workflow and Unity profile self-checks are added but are not claimed as passed
-until independently executed.
+The fixtures are synthetic archives, not player builds.
+
+Hosted CI on implementation commit `76569a8b7980`:
+- [Play build preflight](https://github.com/abdojat/Alzheimer/actions/runs/50377419376):
+  passed PowerShell parsing and 13 wrapper preflight checks, nine signature
+  fixtures, and soak harness JavaScript syntax.
+- [.NET CI](https://github.com/abdojat/Alzheimer/actions/runs/50377419202):
+  Core and Server builds passed; all 1,869 smoke and 271 SignalR integration
+  assertions passed.
+
+The licensed Unity profile self-check and actual player builds remain pending.
 
 Still pending: licensed Unity compile/profile self-check and Play Mode run, fresh
 legacy APKs, owner-created upload key, first actual AAB + bundletool metadata and
