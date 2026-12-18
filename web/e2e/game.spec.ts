@@ -32,6 +32,18 @@ test("two browsers play ordinary turns, score a round, and receive the next deal
     await host.getByRole("button", { name: "Start game" }).click();
     await expect(host).toHaveURL(/\/game$/);
     await expect(guest).toHaveURL(/\/game$/);
+    const readCredential = () => guest.evaluate(() => JSON.parse(
+        sessionStorage.getItem("alzheimer.reconnect.v1") ?? "null",
+    ));
+    const originalSeat = await readCredential();
+    await guest.reload();
+    await expect(guest.locator('[data-local="true"] .playing-card')).toHaveCount(4);
+    await expect.poll(async () => (await readCredential())?.reconnectToken)
+        .not.toBe(originalSeat.reconnectToken);
+    expect(await readCredential()).toMatchObject({
+        roomCode: code,
+        playerId: originalSeat.playerId,
+    });
     await peek(host);
     await peek(guest);
     await expect(host.locator('[data-local="false"] .face')).toHaveCount(0);

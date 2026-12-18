@@ -242,6 +242,9 @@ export class GameConnection {
     }
     recover(): Promise<boolean> {
         if (this.recovery) return this.recovery;
+        const session = useGameStore.getState();
+        if (this.hub?.state === "Connected" && session.status === "connected" && session.room)
+            return Promise.resolve(true);
         this.recovery = (async () => {
             const credential = this.readCredential();
             if (!credential) {
@@ -249,9 +252,12 @@ export class GameConnection {
                 return false;
             }
 
-            for (let attempt = 0; attempt < 12; attempt++) {
+            const maxAttempts = 7;
+            for (let attempt = 0; attempt < maxAttempts; attempt++) {
                 try {
                     await this.connect();
+                    if (this.readCredential()?.reconnectToken !== credential.reconnectToken) return false;
+                    useGameStore.setState({ status: "reconnecting" });
                     const response: ReconnectSessionResponse = await this.invoke(
                         "ResumeSessionV1",
                         {
@@ -261,52 +267,35 @@ export class GameConnection {
                             reconnectToken: credential.reconnectToken,
                         },
                     );
+                    if (this.readCredential()?.reconnectToken !== credential.reconnectToken) return false;
                     if (!response.accepted) {
                         if (response.errorCode === "SessionExpired") {
                             this.writeCredential(null);
+                            useGameStore.getState().clearRoom("RoomClosed");
                             useGameStore.setState({ status: "expired" });
-                        } else if (response.errorCode === "AlreadyConnected") {
-                            useGameStore.setState({ status: "reconnecting" });
-                        } else {
+                            return false;
+                        }
+                        if (response.errorCode !== "AlreadyConnected" && response.errorCode !== "ReconnectRateLimited") {
+                            this.writeCredential(null);
+                            useGameStore.getState().clearRoom("RoomClosed");
                             useGameStore.setState({
                                 status: "failed",
                                 error: response.errorCode ?? "ReconnectionFailed",
                             });
+                            return false;
                         }
-                        return false;
+                    } else {
+                        this.applyRecovery(response, credential);
+                        return true;
                     }
-                    if (response.reconnectToken) {
-                        credential.reconnectToken = response.reconnectToken;
-                        this.writeCredential(credential);
-                    }
-                    if (response.lobby) useGameStore.getState().setRoom(response.lobby);
-                    if (response.publicView && response.stateSequence !== null) {
-                        useGameStore.getState().applyPublic({
-                            protocolVersion: 1,
-                            sequence: response.stateSequence,
-                            view: response.publicView,
-                            events: [],
-                            presentation: null,
-                        });
-                    }
-                    if (response.privateView && response.stateSequence !== null) {
-                        useGameStore.getState().applyPrivate({
-                            protocolVersion: 1,
-                            sequence: response.stateSequence,
-                            view: response.privateView,
-                        });
-                    }
-                    useGameStore.setState({
-                        status: "connected",
-                        error: null,
-                        notice: "ConnectionRestored",
-                    });
-                    return true;
                 } catch {
+                    if (this.readCredential()?.reconnectToken !== credential.reconnectToken) return false;
                     useGameStore.setState({ status: "reconnecting" });
                 }
-                const delay = Math.min(10000, 500 * 2 ** attempt);
+                if (attempt + 1 === maxAttempts) break;
+                const delay = Math.min(30000, 2000 * 2 ** attempt);
                 await new Promise((resolve) => setTimeout(resolve, delay));
+                if (this.readCredential()?.reconnectToken !== credential.reconnectToken) return false;
             }
             useGameStore.setState({
                 status: "failed",
@@ -318,12 +307,41 @@ export class GameConnection {
         });
         return this.recovery;
     }
+
+    private applyRecovery(response: ReconnectSessionResponse, credential: ReconnectCredential) {
+        if (response.reconnectToken) {
+            this.writeCredential({ ...credential, reconnectToken: response.reconnectToken });
+        }
+        const store = useGameStore.getState();
+        if (response.lobby) store.setRoom(response.lobby);
+        if (response.publicView && response.stateSequence !== null) {
+            store.applyPublic({
+                protocolVersion: 1,
+                sequence: response.stateSequence,
+                view: response.publicView,
+                events: [],
+                presentation: null,
+            });
+        }
+        if (response.privateView && response.stateSequence !== null) {
+            store.applyPrivate({
+                protocolVersion: 1,
+                sequence: response.stateSequence,
+                view: response.privateView,
+            });
+        }
+        useGameStore.setState({
+            status: "connected",
+            error: null,
+            notice: "ConnectionRestored",
+        });
+    }
     async disconnect() {
         ++this.generation;
         const hub = this.hub;
         this.hub = null;
-        if (hub) await hub.stop();
         this.writeCredential(null);
+        if (hub) await hub.stop();
         useGameStore.getState().clearRoom();
         useGameStore.setState({ status: "idle" });
     }

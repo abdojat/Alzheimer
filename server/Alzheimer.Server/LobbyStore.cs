@@ -207,6 +207,9 @@ public sealed class LobbyStore
                 if (room.Engine is null || room.MatchId is null)
                     return (new ReconnectSessionResponseV1(
                         1, false, "SessionExpired", null, null, null, null, null, null, null), null);
+                if (_roomsByConnection.ContainsKey(connectionId))
+                    return (new ReconnectSessionResponseV1(
+                        1, false, "AlreadyInRoom", null, null, null, null, null, null, null), null);
 
                 var now = _clock.UtcNow.ToUniversalTime();
                 while (room.ResumeAttempts.Count > 0
@@ -261,17 +264,8 @@ public sealed class LobbyStore
                 }
 
                 _roomsByConnection[connectionId] = room;
-                var engine = room.Engine;
+                var update = CreateUpdate(room, Array.Empty<GameEvent>());
                 var lobby = room.Snapshot(player.PlayerId);
-                var publicUpdate = new GamePublicUpdateV1(
-                    1,
-                    room.UpdateSequence,
-                    engine.GetPublicView(),
-                    Array.Empty<GameEvent>());
-                var privateUpdate = new GamePrivateUpdateV1(
-                    1,
-                    room.UpdateSequence,
-                    engine.GetPlayerView(player.PlayerId));
 
                 return (new ReconnectSessionResponseV1(
                         1,
@@ -279,12 +273,12 @@ public sealed class LobbyStore
                         null,
                         issued.Token,
                         lobby,
-                        publicUpdate.View,
-                        privateUpdate.View,
+                        update.PublicUpdate.View,
+                        room.Engine.GetPlayerView(player.PlayerId),
                         room.MatchId?.ToString("N"),
                         room.UpdateSequence,
                         room.RecoveryDeadlineUtc),
-                    new GameStateUpdateBundle(room.Code, publicUpdate, new[] { (connectionId, privateUpdate) }));
+                    update);
             }
         }
         finally

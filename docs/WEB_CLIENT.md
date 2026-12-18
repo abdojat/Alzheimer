@@ -146,10 +146,10 @@ completion. Controls wait for synchronized projections. Commands are serialized;
 card positions and scores are never optimistic. React Query serves `/api/config`,
 not the live state stream.
 
-There is no automatic reconnect or room resumption. A lost active connection
-abandons the entire room. Private/session state is cleared and the UI explains
-that a new room is needed. In-app navigation retains the connection; page refresh
-or tab closure does not retain an active match.
+In-app navigation retains the connection. For an active match, a transport
+interruption or same-tab refresh can resume the same seat within the server's
+90-second recovery window. The resume credential is kept in session storage.
+Expiry clears local room state, and a server restart loses the in-memory match.
 
 ## CORS and WebSocket Origin checks
 
@@ -260,11 +260,11 @@ build, install or physical-device gameplay was performed in this work.
 The bundled ADB `devices -l` check returned no connected devices in this session.
 
 Rooms remain in memory on a single server instance. Guests have no production
-authentication, no persistent match database exists, and reconnect is unsupported.
+authentication and there is no persistent match database.
 Countdowns display server UTC deadlines against the browser clock; clock skew may
 affect the display, while the server always decides expiration. Browsers may
 suppress optional audio/vibration until interaction or when unsupported.
 
 Next: execute the A–E mixed-platform checklist, then explicitly authorize frontend
-and backend CORS deployment and verify real HTTPS-origin connectivity. Accounts,
-persistence and reconnect remain future work.
+and backend CORS deployment and verify real HTTPS-origin connectivity. Accounts
+and persistence remain future work.

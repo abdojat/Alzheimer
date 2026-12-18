@@ -1,5 +1,22 @@
 # Alzheimer — implementation roadmap and verified status
 
+## v1.6.2 reconnection fixes
+
+- Unity discards snapshots, pending commands and callbacks from the old
+  connection while keeping the resume credential. It uses bounded retries and
+  restores authoritative state before accepting gameplay commands again.
+- The server publishes a new sequence with public and per-player snapshots
+  during recovery, so connected players receive the adjusted timers as well.
+  Recovery expiry closes the room and removes its memberships.
+- Browser recovery retries when the old transport still holds the seat and
+  clears cached state when the recovery window expires.
+- Core smoke, SignalR integration, browser type checking and browser unit tests
+  passed, along with all nine browser end-to-end scenarios. SignalR coverage
+  includes restoring the reaction deadline on both clients and removing
+  memberships after the recovery window expires.
+- Run Unity Play Mode on the licensed runner and verify backgrounding,
+  force-stop/relaunch and mixed Android–browser recovery on a physical device.
+
 ## v1.6.1 Android prerelease - 2026-12-09
 
 The Arabic RTL/bidirectional rendering correction and the previously merged

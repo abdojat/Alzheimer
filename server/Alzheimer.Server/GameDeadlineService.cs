@@ -14,7 +14,7 @@ public sealed class GameDeadlineService(
             var expiredRecoveries = await rooms.ProcessRecoveryTimeoutsAsync();
             foreach (var expired in expiredRecoveries)
             {
-                await hub.Clients.Group(expired.Code).SendAsync("RoomClosed", "SessionExpired", stoppingToken);
+                await hub.Clients.Group(expired.Code).SendAsync("RoomClosed", stoppingToken);
                 foreach (var connectionId in expired.ConnectionIdsToRemove)
                     await hub.Groups.RemoveFromGroupAsync(connectionId, expired.Code, stoppingToken);
             }

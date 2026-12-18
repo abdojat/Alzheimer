@@ -13,6 +13,7 @@ export default defineConfig({
             command:
                 "dotnet run --project ../tests/Alzheimer.Web.TestServer --no-launch-profile --urls http://localhost:5067",
             url: "http://localhost:5067/health",
+            stdout: "pipe",
             reuseExistingServer: false,
             timeout: 120000,
         },
