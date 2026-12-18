@@ -1,7 +1,9 @@
-v1.6.2 updates active-match recovery. Unity retires snapshots and callbacks from
+Stable release v1.6.2 (2026-12-18) updates active-match recovery. Unity retires snapshots and callbacks from
 the old connection while preserving the resume credential. The server sends
 updated timers and a fresh state sequence to all players when a seat reconnects.
-See the [roadmap and validation status](docs/DEVELOPMENT_ROADMAP.md#v162-reconnection-fixes).
+Download the [Android ARM64 APK and SHA-256 checksum](https://github.com/abdojat/Alzheimer/releases/tag/v1.6.2).
+The release-mode APK uses Android's debug signing certificate and is not
+Play Store-ready. See the [roadmap and validation status](docs/DEVELOPMENT_ROADMAP.md#v162-reconnection-fixes).
 
 v1.6.1 prerelease (2026-12-09): Arabic RTL/bidirectional rendering fixes and
 the merged v1.6.0 reconnection work are included. Android version 1.6.1/code 8

@@ -14,8 +14,51 @@
   passed, along with all nine browser end-to-end scenarios. SignalR coverage
   includes restoring the reaction deadline on both clients and removing
   memberships after the recovery window expires.
-- Run Unity Play Mode on the licensed runner and verify backgrounding,
-  force-stop/relaunch and mixed Android–browser recovery on a physical device.
+- Unity Play Mode passed locally during stable-release validation below. Verify
+  backgrounding, force-stop/relaunch and mixed Android–browser recovery on a
+  physical device.
+
+## v1.6.2 stable release - 2026-12-18
+
+The existing [v1.6.2 release](https://github.com/abdojat/Alzheimer/releases/tag/v1.6.2)
+is promoted from prerelease to the latest stable release at the owner's request.
+The existing source tag and Unity 6000.6.10f1 Release-mode APK are preserved.
+The uploaded [ARM64 APK](https://github.com/abdojat/Alzheimer/releases/download/v1.6.2/Alzheimer-v1.6.2-android-arm64.apk)
+is 35,023,835 bytes; its
+[SHA-256 checksum](https://github.com/abdojat/Alzheimer/releases/download/v1.6.2/SHA256SUMS-v1.6.2.txt)
+is `e7e90fc19639824ed2ae126ca10a10f49ae65101da478289df0d4edd3d53bfbe`.
+
+- `aapt` confirmed package `com.yourstudio.alzheimer`, version 1.6.2/code 9,
+  ARM64, minimum SDK 26, target SDK 36, Internet/Vibrate permissions and
+  landscape orientation. Release manifest cleartext traffic is disabled.
+- `apksigner verify` passed using APK Signature Scheme v2. The APK is signed
+  with the Android Debug certificate; production signing and Play Store
+  readiness are not established.
+- The uploaded APK was downloaded and its size and SHA-256 matched the local
+  build. This packaging run did not include Unity Play Mode, device installation
+  or gameplay acceptance.
+
+Stable-release validation repeated on 2026-12-18:
+
+- `dotnet run --project tests/Alzheimer.SmokeTests`: 1,869 assertions passed.
+- `dotnet run --project tests/Alzheimer.Server.IntegrationTests -c Release`:
+  271 assertions passed.
+- In `web/`, `npm run typecheck` passed and `npm test -- --reporter=dot`
+  passed all 46 tests.
+- Local APK SHA-256 matches the digest recorded by GitHub for the uploaded asset.
+- Unity 6000.6.10f1 batch Play Mode: **101 passed, zero failed, three skipped**.
+  Command: `Unity.exe -batchmode -nographics -projectPath
+  D:/Users/abdal/Desktop/Alzheimer/client/Alzheimer.Client -runTests
+  -testPlatform PlayMode -testResults
+  D:/Users/abdal/Desktop/Alzheimer/builds/validation/v1.6.2-stable.xml -logFile
+  D:/Users/abdal/Desktop/Alzheimer/builds/validation/v1.6.2-stable-unity.log`.
+  This local run does not establish physical-device recovery or completion of
+  the separately queued licensed-runner workflow.
+- GitHub .NET CI passed for the tagged source commit `caf48979ddb6`;
+  browser CI passed for the merged PR head `b0948be09230`.
+
+Stable release status does not establish physical-device recovery, longer soak
+acceptance or production signing. Those checks remain open.
 
 ## v1.6.1 Android prerelease - 2026-12-09
 
