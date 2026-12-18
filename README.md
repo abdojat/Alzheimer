@@ -1,3 +1,8 @@
+v1.6.2 updates active-match recovery. Unity retires snapshots and callbacks from
+the old connection while preserving the resume credential. The server sends
+updated timers and a fresh state sequence to all players when a seat reconnects.
+See the [roadmap and validation status](docs/DEVELOPMENT_ROADMAP.md#v162-reconnection-fixes).
+
 v1.6.1 prerelease (2026-12-09): Arabic RTL/bidirectional rendering fixes and
 the merged v1.6.0 reconnection work are included. Android version 1.6.1/code 8
 was built and installed/launched on the connected phone. Download the

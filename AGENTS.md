@@ -51,7 +51,7 @@ This file applies to the **entire repository**. Read it before changing code. Do
 - Assign unique physical card IDs across multiple decks; store hand positions and each player's knowledge explicitly. King swaps invalidate received-card knowledge.
 - Use serialized per-room action processing / locking; define server-authoritative UTC deadlines and atomic invalid-throw penalties. Never trust client-supplied card values, scores or clocks.
 - Treat room passwords, player names, reconnect tokens and eventual authentication as untrusted inputs. Keep guest lobby features clearly distinguished from production security.
-- Gameplay connections map to stable room player IDs; never trust a client-supplied acting-player ID. Public and per-player projections must stay separate. Active-match disconnect abandons and removes the whole room; reconnect is unsupported.
+- Gameplay connections map to stable room player IDs; never trust a client-supplied acting-player ID. Public and per-player projections must stay separate. Unexpected disconnects pause active matches during the server's 90-second recovery window. Expiry or an explicit departure ends the match.
 
 ## Unity P0 verification status
 

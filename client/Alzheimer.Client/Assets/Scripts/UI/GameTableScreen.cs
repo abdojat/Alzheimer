@@ -315,6 +315,13 @@ namespace Alzheimer.Client.UI
 
         private void HandleRoomClosed()
         {
+            DisableRoomControls();
+            _status.text = "Room closed. Leave the table to create or join another room.";
+            InformationPopup.Show(transform, "Room closed", _status.text);
+        }
+
+        private void DisableRoomControls()
+        {
             ClearSwapNotice();
             _animations.Cancel();
             _table.DismissMagnifier();
@@ -332,8 +339,6 @@ namespace Alzheimer.Client.UI
             _drawnRevealUntilUtc = default; _handRevealUntilUtc = default;
             _revealedHandIndices.Clear(); _drawnCardText.text = ""; HideDrawnArtwork();
             _revealedCardIds.Clear();
-            _status.text = "Room closed. Leave the table to create or join another room.";
-            InformationPopup.Show(transform, "Room closed", _status.text);
             if (_network?.PrivateGame != null)
             {
                 RenderHand(_network.PrivateGame);
@@ -343,7 +348,8 @@ namespace Alzheimer.Client.UI
 
         private void HandleConnectionState(ConnectionState state)
         {
-            if (state != ConnectionState.Connected) HandleRoomClosed();
+            if (state != ConnectionState.Connected)
+                DisableRoomControls();
         }
 
         private void HandleAuthorizedReveal(int[] indices)

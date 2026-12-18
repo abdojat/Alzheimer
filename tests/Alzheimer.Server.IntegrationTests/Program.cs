@@ -275,6 +275,14 @@ try
     var disconnectedAction = await Submit(secondRoomHost, GameplayActionTypeV1.DrawCard);
     Check(!disconnectedAction.Accepted && disconnectedAction.ErrorCode == "MatchPaused",
         "paused matches reject gameplay actions until every required player reconnects");
+    var disconnectDuration = TimeSpan.FromSeconds(15);
+    clock.Advance(disconnectDuration);
+
+    var occupiedConnection = await secondRoomHost.Connection.InvokeAsync<ReconnectSessionResponseV1>(
+        "ResumeSessionV1",
+        new ReconnectSessionRequestV1(1, secondRoom.Code, secondGuestLobby.LocalPlayerId!, secondGuestLobby.ReconnectToken!));
+    Check(!occupiedConnection.Accepted && occupiedConnection.ErrorCode == "AlreadyInRoom",
+        "an existing room connection cannot replace its own membership by resuming another seat");
 
     var invalidReconnect = CreateClient(uri);
     await invalidReconnect.Connection.StartAsync();
@@ -317,6 +325,18 @@ try
     var resumedLobby = await ReadLobbyUpdate(secondRoomHost, false);
     Check(!resumedLobby.IsPaused && resumedLobby.Players.All(player => player.IsConnected),
         "recovery resumes the match after all required participants reconnect");
+    Check(recovery.StateSequence > secondRoomReaction.StateSequence
+        && resumedLobby.UpdateSequence == recovery.StateSequence,
+        "recovery publishes a new sequence so clients accept the updated deadline");
+    var resumedPublic = await ReadUntil(secondRoomHost.PublicUpdates.Reader,
+        update => update.Sequence == recovery.StateSequence);
+    var resumedPrivate = await ReadUntil(secondRoomHost.PrivateUpdates.Reader,
+        update => update.Sequence == recovery.StateSequence);
+    var expectedDeadline = secondRoomReaction.PublicView!.ReactionDeadlineUtc + disconnectDuration;
+    Check(resumedPublic.View.ReactionDeadlineUtc == expectedDeadline
+        && resumedPrivate.View.Public.ReactionDeadlineUtc == expectedDeadline
+        && recovery.PublicView?.ReactionDeadlineUtc == expectedDeadline,
+        "both players receive the same restored timer in their authoritative snapshots");
 
     var closedRoomJoinRejected = false;
     try
@@ -330,6 +350,24 @@ try
     Check(closedRoomJoinRejected, "a room in an active match cannot accept a late join");
     var staleRoomClose = roomClosed.Task.IsCompleted;
     Check(!staleRoomClose, "successful reconnection does not close or abandon the active room");
+
+    await reconnectGuest.Connection.StopAsync();
+    var secondPause = await ReadLobbyUpdate(secondRoomHost, true);
+    Check(secondPause.RecoveryDeadlineUtc == clock.UtcNow.AddSeconds(90),
+        "a new disconnect starts a new recovery window");
+    clock.Advance(TimeSpan.FromSeconds(90));
+    await roomClosed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    var expiredRecovery = await concurrentReconnect.Connection.InvokeAsync<ReconnectSessionResponseV1>(
+        "ResumeSessionV1",
+        new ReconnectSessionRequestV1(1, secondRoom.Code, secondGuestLobby.LocalPlayerId!, recovery.ReconnectToken!));
+    Check(!expiredRecovery.Accepted && expiredRecovery.ErrorCode == "SessionExpired",
+        "expired windows close the room and reject its previous seat credentials");
+    var afterExpiry = await Submit(secondRoomHost, GameplayActionTypeV1.DrawCard);
+    Check(!afterExpiry.Accepted && afterExpiry.ErrorCode == "NotInRoom",
+        "recovery expiry removes the connected player's membership");
+    await reconnectGuest.Connection.DisposeAsync();
+    await concurrentReconnect.Connection.DisposeAsync();
+    await invalidReconnect.Connection.DisposeAsync();
 
     var view = nonActiveDraw.PublicView!;
     var kingSwapVerified = false;

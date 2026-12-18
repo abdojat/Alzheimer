@@ -27,6 +27,7 @@ vi.mock("@microsoft/signalr", () => ({
 import { GameConnection } from "@/services/gameConnection";
 beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
     process.env.NEXT_PUBLIC_ALZHEIMER_SERVER_URL = "http://localhost:5067";
     hub.state = "Disconnected";
     hub.start.mockImplementation(async () => {
@@ -149,4 +150,49 @@ it("connection loss clears membership and hidden state without reconnecting", as
     expect(useGameStore.getState().privateView).toBeNull();
     expect(useGameStore.getState().notice).toBe("ConnectionLost");
     expect(hub.start).toHaveBeenCalledTimes(1);
+});
+
+it("keeps a healthy seat and retries when the old transport still owns it", async () => {
+    vi.useFakeTimers();
+    try {
+        const client = new GameConnection();
+        hub.invoke.mockResolvedValueOnce({ ...room, reconnectToken: "original-token" });
+        await client.create(1, 2, "Host");
+        expect(await client.recover()).toBe(true);
+        expect(hub.invoke).toHaveBeenCalledTimes(1);
+
+        hub.state = "Disconnected";
+        hub.invoke
+            .mockResolvedValueOnce({ accepted: false, errorCode: "AlreadyConnected" })
+            .mockResolvedValueOnce({
+                accepted: true,
+                lobby: room,
+                reconnectToken: "rotated-token",
+                publicView: publicView(),
+                privateView: privateView(),
+                stateSequence: 6,
+            });
+        const recover = client.recover();
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(await recover).toBe(true);
+        expect(hub.invoke.mock.calls.filter(([method]) => method === "ResumeSessionV1")).toHaveLength(2);
+        expect(client.readCredentialPublic()?.reconnectToken).toBe("rotated-token");
+        expect(useGameStore.getState()).toMatchObject({ status: "connected", privateSequence: 6 });
+    } finally {
+        vi.useRealTimers();
+    }
+});
+
+it("clears cached room state and credentials when recovery expires", async () => {
+    const client = new GameConnection();
+    hub.invoke.mockResolvedValueOnce({ ...room, reconnectToken: "expired-token" });
+    await client.create(1, 2, "Host");
+    useGameStore.setState({ privateView: privateView() });
+    hub.state = "Disconnected";
+    hub.invoke.mockResolvedValueOnce({ accepted: false, errorCode: "SessionExpired" });
+
+    expect(await client.recover()).toBe(false);
+    expect(client.readCredentialPublic()).toBeNull();
+    expect(useGameStore.getState()).toMatchObject({ status: "expired", room: null, privateView: null });
 });

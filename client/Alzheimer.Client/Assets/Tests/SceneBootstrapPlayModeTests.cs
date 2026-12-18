@@ -1471,7 +1471,7 @@ namespace Alzheimer.Client.Tests
         }
 
         [Test]
-        public void SuspensionRetiresMembershipAndOldGenerationCallbacks()
+        public void SuspensionRetiresStaleSnapshotsAndCallbacksButKeepsRecoveryCredential()
         {
             var manager = GetNetworkManager(out var created);
             try
@@ -1479,6 +1479,7 @@ namespace Alzheimer.Client.Tests
                 manager.Disconnect();
                 SetPrivateProperty(manager, nameof(NetworkManager.LocalPlayerId), "host");
                 SetPrivateProperty(manager, nameof(NetworkManager.Lobby), new LobbySnapshotV1 { Code = "123456" });
+                SetPrivateField(manager, "_reconnectToken", "test-token");
                 var called = false;
                 InvokePrivate(manager, "RunOnMainThread", (Action)(() => called = true), GetPrivateField<int>(manager, "_generation"));
                 InvokePrivate(manager, "OnApplicationPause", true);
@@ -1486,6 +1487,44 @@ namespace Alzheimer.Client.Tests
                 Assert.That(called, Is.False);
                 Assert.That(manager.Lobby, Is.Null); Assert.That(manager.LocalPlayerId, Is.Null);
                 Assert.That(manager.IsConnected, Is.False);
+                Assert.That(GetPrivateField<string>(manager, "_reconnectToken"), Is.EqualTo("test-token"));
+            }
+            finally
+            {
+                manager.Disconnect();
+                InvokePrivate(manager, "OnApplicationPause", false);
+                if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
+        [Test]
+        public void TransportRecoveryKeepsCredentialsUntilServerExpiresTheSession()
+        {
+            var manager = GetNetworkManager(out var created);
+            try
+            {
+                manager.Disconnect();
+                SetPrivateField(manager, "_serverUrl", "https://example.test");
+                SetPrivateField(manager, "_reconnectRoomCode", "123456");
+                SetPrivateField(manager, "_reconnectPlayerId", "host");
+                SetPrivateField(manager, "_reconnectToken", "test-token");
+                SetPrivateProperty(manager, nameof(NetworkManager.Lobby), new LobbySnapshotV1 { Code = "123456" });
+                SetPrivateProperty(manager, nameof(NetworkManager.PrivateSequence), 5L);
+
+                InvokePrivate(manager, "RecoverConnection", "test socket loss");
+
+                Assert.That(manager.State, Is.EqualTo(ConnectionState.Recovering));
+                Assert.That(GetPrivateField<float?>(manager, "_reconnectAt"), Is.Not.Null);
+                Assert.That(GetPrivateField<string>(manager, "_reconnectToken"), Is.EqualTo("test-token"));
+                Assert.That(manager.PrivateSequence, Is.Zero);
+
+                SetPrivateField(manager, "_connected", 1);
+                InvokePrivate(manager, "ApplyResumeResponse", new ReconnectSessionResponseV1 { ErrorCode = "SessionExpired" });
+
+                Assert.That(manager.State, Is.EqualTo(ConnectionState.Connected));
+                Assert.That(GetPrivateField<float?>(manager, "_reconnectAt"), Is.Null);
+                Assert.That(GetPrivateField<string>(manager, "_reconnectToken"), Is.Empty);
+                Assert.That(manager.Lobby, Is.Null);
             }
             finally { manager.Disconnect(); if (created) UnityEngine.Object.DestroyImmediate(manager.gameObject); }
         }
