@@ -83,4 +83,4 @@ check their settings before promoting if a deployment would be undesirable.
   Do not assume rules exist until verified in GitHub settings.
 - Prior tags and published APK releases are not changed by branch promotions.
 
-Coding agents must follow [AGENTS.md](../AGENTS.md).
+Coding agents must follow [AGENTS.md](../AGENTS.md) and the [mandatory coding agent guide](CODING_AGENT_GUIDE.md).
