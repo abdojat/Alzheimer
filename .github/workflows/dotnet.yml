@@ -2,9 +2,9 @@ name: .NET CI
 
 on:
   push:
-    branches: [main]
+    branches: [development, release, main]
   pull_request:
-    branches: [main]
+    branches: [development, release, main]
 
 permissions:
   contents: read

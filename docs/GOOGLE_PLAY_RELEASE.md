@@ -49,6 +49,12 @@ If the upload key is lost, use Google's upload-key reset process.
 
 ## 2. Build
 
+Follow the [branching workflow](BRANCHING_WORKFLOW.md). Use the reviewed
+`release` candidate for internal/staging acceptance. Promote it into `main`
+only after validation and owner authorization. When publishing the same already
+validated Play AAB, promote that artifact rather than rebuilding solely because
+of a branch merge. Merging a branch does not upload or release an AAB.
+
 Use a private, disposable clean Git checkout at the reviewed release commit.
 Do not use the licensed shared Windows validation runner for real signing.
 Close other Unity instances for that project. Do not publish, sync or let AI

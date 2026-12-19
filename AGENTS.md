@@ -9,6 +9,15 @@ This file applies to the **entire repository**. Read it before changing code. Do
 3. Existing implementation and tests describe **what exists**, not necessarily what the rules require.
 4. If there is a genuinely unspecified behavior, mark it as a question or TODO; do not silently invent game rules.
 
+## Git workflow (owner decision 2026-12-19)
+
+- `development` is the integration branch for ongoing work. Start every new task on a fresh branch from the latest `origin/development`; use `feature/<name>`, `fix/<name>`, or another descriptive task prefix (see [branching workflow](docs/BRANCHING_WORKFLOW.md)).
+- Keep work off the three permanent branches directly. Open task PRs against `development`, not `main` or `release`. Validate the code and merge a completed task into development after its required checks succeed.
+- `release` is the staging/release-candidate branch. Promote via a PR from `development` to `release` only when the owner requests a release. Run staging validation and fix blockers in task branches from development.
+- `main` is the Play Store-ready production branch. Only promote a reviewed, validated `release` to `main` when the owner requests production promotion. Do not equate merging with publishing; signing, uploading, rollout and deployment are separate actions.
+- Use merge commits for long-lived branch promotions; do not squash/rebase/force-push the permanent branches. Never delete them. No direct pushes or out-of-order promotions (except the explicitly owner-authorized initial baseline).
+- A Codex/agent working on the repo must read these rules before selecting a branch. If the task is development work, do not ask for routine branch-selection clarification; use development as the base.
+
 ## Repository map
 
 - `core/Alzheimer.Core/`: pure .NET 10 rules engine with deterministic setup and private peeks, J/Q/K abilities, rank-only reactions, executable final turns, round scoring, draw-exhaustion handling, and match progression through cumulative score 100.
@@ -26,7 +35,7 @@ This file applies to the **entire repository**. Read it before changing code. Do
 4. Separate deterministic pure game rules from server authority and from Unity presentation. The server calls `AlzheimerRoundEngine`; avoid duplicating rule decisions in Hub methods or Unity MonoBehaviours.
 5. Add or update automated tests for each rule or regression fixed. Run `dotnet run --project tests/Alzheimer.SmokeTests` from repository root; run Unity validation/builds where the Editor is available.
 6. Do not claim any test, Android build, physical-device check or multiplayer scenario passed unless it was actually executed successfully. Report exact commands and remaining blockers.
-7. Do not add a large dependency, change Unity versions, reset project settings, rewrite the app, push to main, or delete existing assets without a clear reason.
+7. Do not add a large dependency, change Unity versions, reset project settings, rewrite the app, or delete existing assets without a clear reason. Follow the branch workflow above.
 8. Keep README and `docs/DEVELOPMENT_ROADMAP.md` current when an implementation milestone is completed.
 
 ## Essential game invariants (summary only)

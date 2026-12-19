@@ -1,0 +1,46 @@
+name: Branch promotion policy
+
+on:
+  pull_request:
+    branches: [development, release, main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-branch-route:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate source and target branch
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          case "$BASE_REF" in
+            development)
+              case "$HEAD_REF" in
+                feature/?*|feat/?*|fix/?*|bugfix/?*|chore/?*|docs/?*|test/?*|refactor/?*)
+                  echo "Task PR into development: allowed"
+                  exit 0
+                  ;;
+              esac
+              ;;
+            release)
+              if [[ "$HEAD_REF" == development && "$HEAD_REPO" == "$BASE_REPO" ]]; then
+                echo "Development to release: allowed"
+                exit 0
+              fi
+              ;;
+            main)
+              if [[ "$HEAD_REF" == release && "$HEAD_REPO" == "$BASE_REPO" ]]; then
+                echo "Release to main: allowed"
+                exit 0
+              fi
+              ;;
+          esac
+          echo "Invalid branch route. See docs/BRANCHING_WORKFLOW.md." >&2
+          exit 1

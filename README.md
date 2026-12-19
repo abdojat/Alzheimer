@@ -1,3 +1,7 @@
+## Development and release workflow
+
+The project uses three permanent branches: `development` (ongoing work), `release` (staging), and `main` (Play Store-ready production). New features and fixes are developed on task branches from `development` and merged back into it. Promote by pull request from `development` to `release`, then from `release` to `main` once the owner approves. See [the branching workflow](docs/BRANCHING_WORKFLOW.md). Merging does not publish to Google Play; the [Play release guide](docs/GOOGLE_PLAY_RELEASE.md) documents the separate manual signing and upload steps.
+
 Stable release v1.6.2 (2026-12-18) updates active-match recovery. Unity retires snapshots and callbacks from
 the old connection while preserving the resume credential. The server sends
 updated timers and a fresh state sequence to all players when a seat reconnects.
@@ -224,7 +228,7 @@ The core remains the only rules engine; SignalR invokes it through an authoritat
 
 ## GitHub Actions CI
 
-`.github/workflows/dotnet.yml` restores the .NET projects, builds `Alzheimer.Core` and `Alzheimer.Server`, and runs the smoke/game-engine and SignalR integration test executables on pushes and pull requests targeting `main`. Unity Editor and Android builds are intentionally excluded to keep CI lightweight.
+`.github/workflows/dotnet.yml` restores the .NET projects, builds `Alzheimer.Core` and `Alzheimer.Server`, and runs the smoke/game-engine and SignalR integration test executables on pushes to and pull requests targeting `development`, `release`, or `main`. Unity Editor and Android builds are intentionally excluded to keep CI lightweight.
 
 ## Run the authoritative multiplayer server
 

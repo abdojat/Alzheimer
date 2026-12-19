@@ -1,9 +1,22 @@
 # Alzheimer — implementation roadmap and verified status
 
+## Git branching workflow — 2026-12-19
+
+At the owner's request, Google Play release engineering PR #3 was merged into main
+as the initial baseline; it did not publish an app. The three permanent branches
+start at the same baseline including these workflow rules: development (tasks),
+release (staging), and main (production-ready). Future features and fixes branch
+from development and merge back into it. Promote development to release, then
+release to main only when the owner requests the corresponding promotion. See
+[the branching workflow](BRANCHING_WORKFLOW.md). Hosted CI now covers the three
+long-lived branches; Unity validation remains manually dispatched on trusted
+code. The initial baseline is an explicit exception to the usual production
+gate: actual signed AAB, installation, 16 KB and Play acceptance remain pending.
+
 ## P4A — Google Play release engineering (v1.6.2)
 
-Implemented on the release-engineering branch, without modifying gameplay or the
-published v1.6.2 APK/tag:
+Implemented on the release-engineering branch and merged by owner request on
+2026-12-19, without modifying gameplay or the published v1.6.2 APK/tag:
 
 - Separate Play build profile: proposed permanent package
   `com.abdojat.alzheimer`, version name 1.6.2, explicit first version code 10,

@@ -1,7 +1,10 @@
 name: Browser client CI
 on:
+  push:
+    branches: [development, release, main]
+    paths: ['web/**', 'core/**', 'server/**', 'tests/Alzheimer.Web.TestServer/**', '.github/workflows/web.yml', 'global.json']
   pull_request:
-    branches: [main]
+    branches: [development, release, main]
     paths: ['web/**', 'core/**', 'server/**', 'tests/Alzheimer.Web.TestServer/**', '.github/workflows/web.yml', 'global.json']
 permissions:
   contents: read
