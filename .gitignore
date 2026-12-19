@@ -56,3 +56,7 @@ client/Alzheimer.Client/Assets/Resources/client-build.txt.meta
 *.aab.*
 /signing/
 /secrets/
+
+# Private social database and SQLite journals
+*.sqlite3
+*.sqlite3-*

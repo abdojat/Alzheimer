@@ -1,5 +1,19 @@
 # Alzheimer — implementation roadmap and verified status
 
+## Accounts and friends development preview — 2026-12-19
+
+- Added optional username/password accounts, friends, private and table chat,
+  expiring lobby invitations and in-app notification badges to the server,
+  browser and Unity source. Kept guest play and independent seat recovery.
+  Create and join broadcasts now omit private reconnect tokens.
+- [Database setup and feature checks](FRIENDS_AND_CHAT.md) cover the single
+  server configuration for hosted PostgreSQL or local SQLite. The server
+  creates the social tables at startup. Public deployment,
+  background push after app closure, account lifecycle and moderation tools
+  remain separate work.
+- Added SignalR and Playwright coverage and Unity panel checks. The Unity
+  Editor, ARM64 build and real mixed Android/web device checks remain pending.
+
 ## Git branching workflow — 2026-12-19
 
 At the owner's request, Google Play release engineering PR #3 was merged into main

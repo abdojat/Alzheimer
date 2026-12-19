@@ -1,3 +1,4 @@
+import type { SocialMethods } from "@/types/social";
 import {
     HubConnectionBuilder,
     LogLevel,
@@ -28,6 +29,53 @@ export class GameConnection {
     private busy = false;
     private recovery: Promise<boolean> | null = null;
     private generation = 0;
+    private account = "";
+    get accountName() { return this.account; }
+    private accountToken: string | null = null;
+    private socialEvents = new Set<(kind: string) => void>();
+
+    onSocial(listener: (kind: string) => void) {
+        this.socialEvents.add(listener);
+        return () => { this.socialEvents.delete(listener); };
+    }
+    private notifySocial(kind: string) {
+        this.socialEvents.forEach(listener => listener(kind));
+    }
+    async social<K extends keyof SocialMethods>(
+        method: K, ...args: SocialMethods[K]["args"]
+    ): Promise<SocialMethods[K]["result"]> {
+        await this.connect();
+        const hub = this.hub;
+        if (!hub || hub.state !== "Connected") throw Error("ConnectionLost");
+        try {
+            const result = await hub.invoke(method, ...args);
+            if (hub !== this.hub) throw Error("ConnectionLost");
+            if (method === "SignInV1") {
+                this.accountToken = result.token;
+                this.account = result.name;
+            }
+            if (method === "SignOutV1") {
+                this.accountToken = null;
+                this.account = "";
+            }
+            return result;
+        } catch (error) {
+            if (hub === this.hub && String(error).includes("SignInRequired")) {
+                this.accountToken = null;
+                this.account = "";
+                this.notifySocial("expired");
+            }
+            throw error;
+        }
+    }
+    joinInvite(id: string) {
+        return this.exclusive(async () => {
+            const room = await this.invoke("JoinInviteV1", id);
+            this.saveRoomCredential(room);
+            useGameStore.getState().setRoom(room);
+            return room;
+        });
+    }
     private readCredential(): ReconnectCredential | null {
         if (typeof sessionStorage === "undefined") return null;
         try {
@@ -86,6 +134,9 @@ export class GameConnection {
             hub.on("GamePrivateStateUpdatedV1", (u: PrivateUpdate) => {
                 if (current()) s.getState().applyPrivate(u);
             });
+            hub.on("SocialChangedV1", (kind: string) => {
+                if (current() && this.accountToken) this.notifySocial(kind);
+            });
             hub.onclose(() => {
                 if (current()) {
                     if (this.readCredential()) {
@@ -94,10 +145,23 @@ export class GameConnection {
                     } else {
                         s.getState().clearRoom("ConnectionLost");
                         s.setState({ status: "lost" });
+                        if (this.accountToken) this.retrySocial(generation);
                     }
                 }
             });
-            this.starting = hub.start().then(() => {
+            this.starting = hub.start().then(async () => {
+                if (current() && this.accountToken) {
+                    try {
+                        await hub.invoke("RestoreAccountV1", this.accountToken);
+                        if (current()) this.notifySocial("refresh");
+                    } catch {
+                        if (current()) {
+                            this.accountToken = null;
+                            this.account = "";
+                            this.notifySocial("expired");
+                        }
+                    }
+                }
                 if (current()) s.setState({ status: "connected" });
             });
             await this.starting;
@@ -116,6 +180,12 @@ export class GameConnection {
         } finally {
             this.starting = null;
         }
+    }
+    private retrySocial(generation: number) {
+        setTimeout(() => {
+            if (this.accountToken && this.generation === generation && !this.readCredential())
+                void this.connect().catch(() => this.retrySocial(this.generation));
+        }, 5000);
     }
     private invoke<K extends keyof HubMethods>(
         method: K,

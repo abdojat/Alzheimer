@@ -2,6 +2,12 @@
 
 This file applies to the **entire repository**. Read it before changing code. Do not treat this project as generic Cabo/Cambio.
 
+## Mandatory first step — start from development
+
+**Every new implementation task must originate from the latest remote `development` branch.** This includes features, bug fixes, refactoring, tests, documentation, build tooling and CI changes. Do not start a development task from `main`, `release`, an old feature branch or a stale local checkout, even if the repository's default branch or current environment is `main`.
+
+Before editing anything, read the [coding agent guide](docs/CODING_AGENT_GUIDE.md) from `development`, inspect the current checkout and fetch the latest remote refs. Use a new short-lived task branch based on `origin/development`. If using a GitHub connector instead of a local checkout, resolve the current `development` commit explicitly and create the task branch from that commit. Preserve existing uncommitted changes and never force-reset or delete unrelated work.
+
 ## Source of truth
 
 1. **Canonical gameplay rules:** `docs/Alzheimer_Card_Game_Rules_v1.1.md` (read in full before gameplay changes).

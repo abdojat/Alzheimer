@@ -174,8 +174,9 @@ namespace Alzheimer.Client.UI
             _resultParent = results.Content;
             var settings = panel.gameObject.AddComponent<TableSettingsPanel>();
             settings.Initialize(panel.transform);
-            var settingsButton = CreateButton(panel.transform, "Settings", "SETTINGS", 24, new Vector2(.89f,.115f), settings.Show);
-            settingsButton.GetComponent<RectTransform>().sizeDelta = new Vector2(330, 60);
+            var settingsButton = CreateButton(panel.transform, "Settings", "SETTINGS", 24, new Vector2(.838f,.115f), settings.Show);
+            settingsButton.GetComponent<RectTransform>().sizeDelta = new Vector2(166, 60);
+            panel.gameObject.AddComponent<FriendsPanel>().Initialize(panel.transform, true);
 
             _network = NetworkManager.Instance;
             if (_network != null)

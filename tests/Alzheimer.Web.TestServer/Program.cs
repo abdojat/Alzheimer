@@ -7,6 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 var origins = BrowserOrigins.Parse("http://localhost:3100", false);
 builder.Services.AddBrowserCors(origins);
 builder.Services.AddSignalR();
+builder.Services.AddSingleton(_ => new SocialStore(":memory:"));
 builder.Services.AddSingleton<IGameClock, SystemGameClock>();
 var seed = FindAbilitySeed();
 builder.Services.AddSingleton(provider => new LobbyStore(provider.GetRequiredService<IGameClock>(), () => new Random(seed)));
