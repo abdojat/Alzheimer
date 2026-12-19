@@ -2,21 +2,25 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace Alzheimer.Server;
 
-public sealed class LobbyHub(LobbyStore rooms) : Hub
+public sealed partial class LobbyHub(LobbyStore rooms, SocialStore social) : Hub
 {
     public async Task<LobbySnapshot> CreateRoom(int deckCount, int maxPlayers, string playerName)
     {
         var room = rooms.Create(Context.ConnectionId, deckCount, maxPlayers, playerName);
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
-        await Clients.Group(room.Code).SendAsync("RoomUpdated", room with { LocalPlayerId = null });
+        await Clients.Group(room.Code).SendAsync("RoomUpdated", room with { LocalPlayerId = null, ReconnectToken = null });
         return room;
     }
 
     public async Task<LobbySnapshot> JoinRoom(string code, string playerName)
     {
-        var room = await rooms.JoinAsync(Context.ConnectionId, code, playerName);
+        return await PublishJoin(await rooms.JoinAsync(Context.ConnectionId, code, playerName));
+    }
+
+    private async Task<LobbySnapshot> PublishJoin(LobbySnapshot room)
+    {
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
-        await Clients.Group(room.Code).SendAsync("RoomUpdated", room with { LocalPlayerId = null });
+        await Clients.Group(room.Code).SendAsync("RoomUpdated", room with { LocalPlayerId = null, ReconnectToken = null });
         var currentGame = await rooms.GetCurrentGameSnapshotAsync(Context.ConnectionId);
         if (currentGame is not null)
         {
@@ -92,6 +96,7 @@ public sealed class LobbyHub(LobbyStore rooms) : Hub
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
+        rooms.SetAccount(Context.ConnectionId, null);
         var result = await rooms.HandleDisconnectAsync(Context.ConnectionId);
         if (result is not null)
         {

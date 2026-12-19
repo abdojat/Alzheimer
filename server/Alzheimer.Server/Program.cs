@@ -7,6 +7,7 @@ var browserOrigins = BrowserOrigins.Parse(
     builder.Environment.IsDevelopment());
 builder.Services.AddBrowserCors(browserOrigins);
 builder.Services.AddSignalR();
+builder.Services.AddSingleton(_ => new SocialStore(builder.Configuration["ALZHEIMER_SOCIAL_DB"] ?? "data/social.sqlite3"));
 builder.Services.AddSingleton<IGameClock, SystemGameClock>();
 builder.Services.AddSingleton<LobbyStore>();
 builder.Services.AddHostedService<GameDeadlineService>();

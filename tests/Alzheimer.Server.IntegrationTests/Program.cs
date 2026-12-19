@@ -62,6 +62,7 @@ var builder = WebApplication.CreateBuilder();
 builder.Logging.ClearProviders();
 builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
 builder.Services.AddSignalR();
+builder.Services.AddSingleton(_ => new SocialStore(":memory:"));
 var browserOrigins = BrowserOrigins.Parse("https://cards.example,http://localhost:3000", false);
 builder.Services.AddBrowserCors(browserOrigins);
 builder.Services.AddSingleton<IGameClock>(clock);
@@ -551,6 +552,7 @@ try
         await lateJoiner.Connection.InvokeAsync("LeaveRoom");
     }
 
+    await CheckSocialAsync();
     Console.WriteLine($"Passed {assertions} SignalR integration assertions.");
 }
 finally
@@ -562,6 +564,103 @@ finally
         secondRoomHost.Connection.DisposeAsync().AsTask(),
         secondRoomGuest.Connection.DisposeAsync().AsTask());
     await app.StopAsync();
+}
+
+async Task CheckSocialAsync()
+{
+    var a = CreateClient(uri);
+    var b = CreateClient(uri);
+    var c = CreateClient(uri);
+    await using var alice = a.Connection;
+    await using var bob = b.Connection;
+    await using var third = c.Connection;
+    var notices = Channel.CreateUnbounded<string>();
+    bob.On<string>("SocialChangedV1", kind => { notices.Writer.TryWrite(kind); });
+    async Task WaitFor(string kind)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (await notices.Reader.ReadAsync(limit.Token) != kind) { }
+        Check(true, "recipient gets private alert for " + kind);
+    }
+    async Task Rejected(Task task, string reason)
+    {
+        try { await task; }
+        catch (HubException ex) when (ex.Message.Contains(reason)) { Check(true, reason); return; }
+        throw new Exception("Expected rejection: " + reason);
+    }
+    await Task.WhenAll(alice.StartAsync(), bob.StartAsync(), third.StartAsync());
+    const string password = "test credentials only";
+    await Rejected(alice.InvokeAsync("SocialInboxV1"), "SignInRequired");
+    await Rejected(alice.InvokeAsync("SignInV1", "Alice", "short", true), "InvalidPassword");
+    var session = await alice.InvokeAsync<AccountSession>("SignInV1", "Alice", password, true);
+    await Rejected(bob.InvokeAsync("SignInV1", "aLice", password, true), "NameTaken");
+    await Rejected(bob.InvokeAsync("SignInV1", "Alice", "wrong password", false), "InvalidLogin");
+    await bob.InvokeAsync("SignInV1", "Bob", password, true);
+    await third.InvokeAsync("SignInV1", "سامي", password, true);
+    Check((await alice.InvokeAsync<string[]>("FindPlayersV1", "bo")).Single() == "Bob", "case-insensitive search");
+    Check((await alice.InvokeAsync<string[]>("FindPlayersV1", "سا")).Single() == "سامي", "Arabic search");
+    await Rejected(alice.InvokeAsync("FriendV1", "Alice", "request"), "InvalidPlayer");
+    await alice.InvokeAsync("FriendV1", "Bob", "request");
+    await WaitFor("request");
+    await Rejected(alice.InvokeAsync("FriendV1", "Bob", "accept"), "RequestChanged");
+    await Rejected(alice.InvokeAsync("SendMessageV1", "Bob", "no"), "FriendsOnly");
+    await Rejected(alice.InvokeAsync("InviteV1", "Bob"), "FriendsOnly");
+    await bob.InvokeAsync("FriendV1", "Alice", "decline");
+    await alice.InvokeAsync("FriendV1", "Bob", "request");
+    await bob.InvokeAsync("FriendV1", "Alice", "accept");
+    Check((await alice.InvokeAsync<SocialInbox>("SocialInboxV1")).Contacts.Single().JustAccepted, "acceptance notification");
+    await alice.InvokeAsync("FriendV1", "Bob", "seen");
+    await Rejected(alice.InvokeAsync("SendMessageV1", "Bob", new string('a', 501)), "InvalidMessage");
+    await alice.InvokeAsync("SendMessageV1", "Bob", "مرحبا");
+    await WaitFor("message");
+    await bob.InvokeAsync("SignOutV1");
+    await alice.InvokeAsync("SendMessageV1", "Bob", "offline");
+    await bob.InvokeAsync("SignInV1", "bOB", password, false);
+    Check((await bob.InvokeAsync<SocialInbox>("SocialInboxV1")).Contacts.Single().Unread == 2, "offline messages counted");
+    Check((await bob.InvokeAsync<ChatLine[]>("MessagesV1", "Alice")).Last().Body == "offline", "history survives login");
+    Check((await bob.InvokeAsync<SocialInbox>("SocialInboxV1")).Contacts.Single().Unread == 0, "read clears unread");
+    await Rejected(third.InvokeAsync("MessagesV1", "Alice"), "FriendsOnly");
+    await Rejected(alice.InvokeAsync("InviteV1", "Bob"), "LobbyRequired");
+    var table = await alice.InvokeAsync<LobbySnapshot>("CreateRoom", 1, 3, "Host");
+    await alice.InvokeAsync("InviteV1", "Bob");
+    await WaitFor("invite");
+    await Rejected(alice.InvokeAsync("InviteV1", "Bob"), "AlreadyInvited");
+    var invite = (await bob.InvokeAsync<SocialInbox>("SocialInboxV1")).Invites.Single();
+    await Rejected(third.InvokeAsync("JoinInviteV1", invite.Id), "InviteExpired");
+    await bob.InvokeAsync("DeclineInviteV1", invite.Id);
+    Check((await bob.InvokeAsync<SocialInbox>("SocialInboxV1")).Invites.Length == 0, "decline removes invitation");
+    await alice.InvokeAsync("InviteV1", "Bob");
+    invite = (await bob.InvokeAsync<SocialInbox>("SocialInboxV1")).Invites.Single();
+    clock.Advance(TimeSpan.FromMinutes(11));
+    await Rejected(bob.InvokeAsync("JoinInviteV1", invite.Id), "InviteExpired");
+    await alice.InvokeAsync("InviteV1", "Bob");
+    invite = (await bob.InvokeAsync<SocialInbox>("SocialInboxV1")).Invites.Single();
+    var joined = await bob.InvokeAsync<LobbySnapshot>("JoinInviteV1", invite.Id);
+    Check(joined.Code == table.Code && joined.ReconnectToken != null, "one-tap join includes private seat credentials");
+    Check((await alice.InvokeAsync<SocialInbox>("SocialInboxV1")).Contacts.Single().AtTable, "friend is at the same table");
+    await Rejected(alice.InvokeAsync("InviteV1", "Bob"), "AlreadyHere");
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    var broadcast = await a.LobbyUpdates.Reader.ReadAsync(timeout.Token);
+    while (broadcast.Players.Count != 2) broadcast = await a.LobbyUpdates.Reader.ReadAsync(timeout.Token);
+    Check(broadcast.ReconnectToken == null && broadcast.LocalPlayerId == null, "join does not broadcast secrets");
+    await Rejected(bob.InvokeAsync("JoinInviteV1", invite.Id), "InviteExpired");
+    await alice.InvokeAsync<StartMatchResponseV1>("StartMatchV1");
+    await Rejected(alice.InvokeAsync("InviteV1", "Bob"), "LobbyRequired");
+    await alice.InvokeAsync("SendMessageV1", "", "table only");
+    await WaitFor("table");
+    await Rejected(third.InvokeAsync("MessagesV1", ""), "LobbyRequired");
+    await bob.InvokeAsync("SendMessageV1", "Alice", "in game");
+    Check((await alice.InvokeAsync<ChatLine[]>("MessagesV1", "Bob")).Last().Body == "in game", "in-game DM");
+    Check((await bob.InvokeAsync<ChatLine[]>("MessagesV1", "")).Single().Body == "table only", "table thread excludes DMs");
+    await alice.InvokeAsync("LeaveRoom");
+    await Rejected(bob.InvokeAsync("MessagesV1", ""), "LobbyRequired");
+    await bob.InvokeAsync("FriendV1", "Alice", "remove");
+    await Rejected(alice.InvokeAsync("MessagesV1", "Bob"), "FriendsOnly");
+    await alice.StopAsync();
+    await alice.StartAsync();
+    Check(await alice.InvokeAsync<string>("RestoreAccountV1", session.Token) == "Alice", "reconnect preserves account");
+    await alice.InvokeAsync("SignOutV1");
+    await Rejected(alice.InvokeAsync("RestoreAccountV1", session.Token), "SignInRequired");
 }
 
 async Task<GameCommandResponseV1> Submit(

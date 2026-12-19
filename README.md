@@ -2,6 +2,16 @@
 
 The project uses three permanent branches: `development` (ongoing work), `release` (staging), and `main` (Play Store-ready production). New features and fixes are developed on task branches from `development` and merged back into it. Promote by pull request from `development` to `release`, then from `release` to `main` once the owner approves. See [the branching workflow](docs/BRANCHING_WORKFLOW.md) and [coding agent guide](docs/CODING_AGENT_GUIDE.md). Merging does not publish to Google Play; the [Play release guide](docs/GOOGLE_PLAY_RELEASE.md) documents the separate manual signing and upload steps.
 
+## Development preview of accounts and friends
+
+Web and Unity now have a **Friends** panel for optional sign-in, username
+search, friend requests, private messages, table chat and invitations. Guest
+play remains available. The server creates a local SQLite database. Configure
+an enduring storage location before collecting accounts on a hosted server.
+See [setup, retention and validation](docs/FRIENDS_AND_CHAT.md).
+
+## Release history
+
 Stable release v1.6.2 (2026-12-18) updates active-match recovery. Unity retires snapshots and callbacks from
 the old connection while preserving the resume credential. The server sends
 updated timers and a fresh state sequence to all players when a seat reconnects.

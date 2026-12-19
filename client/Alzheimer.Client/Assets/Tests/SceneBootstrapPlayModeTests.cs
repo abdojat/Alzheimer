@@ -530,6 +530,34 @@ namespace Alzheimer.Client.Tests
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void FriendsCanOpenFromMenuOrTableAndClearsPasswordOnClose(bool playing)
+        {
+            var root = new GameObject("FriendsUiTest", typeof(RectTransform));
+            try
+            {
+                if (playing) root.AddComponent<GameTableScreen>().Initialize(root);
+                else root.AddComponent<MainMenuScreen>().Initialize(root);
+                var screen = root.transform.Find(playing ? "Table" : "Background");
+                var overlay = screen.Find("FriendsOverlay").gameObject;
+                Assert.That(overlay.activeSelf, Is.False);
+                screen.Find("Friends").GetComponent<Button>().onClick.Invoke();
+                Assert.That(overlay.activeSelf, Is.True);
+                var panel = overlay.transform.Find("FriendsPanel");
+                var password = panel.Find("Password").GetComponent<InputField>();
+                Assert.That(password.contentType, Is.EqualTo(InputField.ContentType.Password));
+                password.text = "test credentials";
+                var draft = panel.Find("Message").GetComponent<InputField>();
+                Assert.That(draft.characterLimit, Is.EqualTo(500));
+                Assert.That(draft.textComponent.supportRichText, Is.False);
+                panel.Find("Close").GetComponent<Button>().onClick.Invoke();
+                Assert.That(overlay.activeSelf, Is.False);
+                Assert.That(password.text, Is.Empty);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
         [Test]
         public void MenuOpensSettingsAndWebHowToPlayGuide()
         {

@@ -16,7 +16,7 @@ namespace Alzheimer.Client.Networking
     public enum ConnectionState { Disconnected, Connecting, Negotiating, Handshaking, Connected, Recovering, Disconnecting, Failed }
     public enum LobbyOperation { Idle, Creating, Joining, Starting, Leaving }
 
-    public sealed class NetworkManager : MonoBehaviour, INetworkService
+    public sealed partial class NetworkManager : MonoBehaviour, INetworkService
     {
         private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan InvocationTimeout = TimeSpan.FromSeconds(30);
@@ -313,6 +313,7 @@ namespace Alzheimer.Client.Networking
                 RunOnMainThread(() =>
                 {
                     SetConnectionState(resuming ? ConnectionState.Recovering : ConnectionState.Connected);
+                    if (_accountToken != null) _ = RestoreAccountAsync();
                     ReportStatus(resuming ? "Reconnecting..." : "Connected to server.");
                 }, generation);
                 if (resuming)
@@ -628,7 +629,18 @@ namespace Alzheimer.Client.Networking
             }
             catch (Exception exception)
             {
-                RunOnMainThread(() => { if (epoch != _roomEpoch) return; Disconnect(); ReportRejection(GetErrorMessage(exception)); }, generation);
+                RunOnMainThread(() =>
+                {
+                    if (epoch != _roomEpoch) return;
+                    if (target == "JoinInviteV1" && exception.Message.Contains("InviteExpired"))
+                    {
+                        Operation = LobbyOperation.Idle;
+                        Notify(SocialChanged, "InviteExpired");
+                        return;
+                    }
+                    Disconnect();
+                    ReportRejection(GetErrorMessage(exception));
+                }, generation);
             }
         }
 
@@ -1030,6 +1042,12 @@ namespace Alzheimer.Client.Networking
             var target = message.Value<string>("target");
             var arguments = message["arguments"] as JArray;
             if (string.IsNullOrEmpty(target)) return;
+            if (target == "SocialChangedV1" && arguments?.Count == 1)
+            {
+                var kind = arguments[0].Value<string>();
+                RunOnMainThread(() => { if (AccountName != null) Notify(SocialChanged, kind); }, generation);
+                return;
+            }
             if (target == "RoomClosed")
             {
                 RunOnMainThread(HandleServerRoomClosed, generation);

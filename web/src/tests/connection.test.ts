@@ -47,6 +47,7 @@ it("serializes concurrent starts and installs exactly one copy of each event han
         "MatchStartedV1",
         "GameStateUpdatedV1",
         "GamePrivateStateUpdatedV1",
+        "SocialChangedV1",
     ]);
     await client.disconnect();
     expect(hub.stop).toHaveBeenCalledTimes(1);

@@ -17,3 +17,5 @@ builds
 web
 .env
 .env.*
+
+**/*.sqlite3*
