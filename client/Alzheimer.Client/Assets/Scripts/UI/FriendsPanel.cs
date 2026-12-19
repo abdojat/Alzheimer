@@ -91,6 +91,8 @@ namespace Alzheimer.Client.UI
             var group = _rows.gameObject.AddComponent<VerticalLayoutGroup>();
             group.padding = new RectOffset(14,14,12,16);
             group.spacing = 16;
+            group.childControlWidth = group.childControlHeight = true;
+            group.childForceExpandWidth = true;
             group.childForceExpandHeight = false;
             _rows.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             _scroll.content = _rows;

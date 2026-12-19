@@ -545,6 +545,8 @@ namespace Alzheimer.Client.Tests
                 screen.Find("Friends").GetComponent<Button>().onClick.Invoke();
                 Assert.That(overlay.activeSelf, Is.True);
                 var panel = overlay.transform.Find("FriendsPanel");
+                var rows = panel.Find("Conversation/Rows").GetComponent<VerticalLayoutGroup>();
+                Assert.That(rows.childControlWidth && rows.childControlHeight && rows.childForceExpandWidth, Is.True);
                 var password = panel.Find("Password").GetComponent<InputField>();
                 Assert.That(password.contentType, Is.EqualTo(InputField.ContentType.Password));
                 password.text = "test credentials";
