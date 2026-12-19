@@ -38,6 +38,21 @@ try
     Check(rejectedFile, "env file cannot bypass origin validation");
 }
 finally { Directory.Delete(envDirectory, recursive: true); }
+foreach (var badUrl in new[]
+{
+    "", "password=secret", "https://user:secret@localhost/db", "postgresql://localhost/db",
+    "postgresql://user:secret@localhost/db?sslmode=disable",
+    "postgresql://user:secret@localhost/db?channel_binding=disable"
+})
+{
+    var rejected = false;
+    try { using var unused = new SocialStore(":memory:", badUrl); }
+    catch (InvalidOperationException ex) when (ex.Message.Contains("DATABASE_URL") && !ex.ToString().Contains("secret"))
+    {
+        rejected = true;
+    }
+    Check(rejected, "bad database settings fail without disclosing credentials or falling back to SQLite");
+}
 var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 var seed = FindSeedWithJackAndKingInDrawPile();
 var clock = new ManualGameClock(DateTimeOffset.UtcNow);
@@ -62,7 +77,12 @@ var builder = WebApplication.CreateBuilder();
 builder.Logging.ClearProviders();
 builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
 builder.Services.AddSignalR();
-builder.Services.AddSingleton(_ => new SocialStore(":memory:"));
+// Never use a deployment's DATABASE_URL when running the test suite.
+var testDatabase = Environment.GetEnvironmentVariable("ALZHEIMER_TEST_DATABASE_URL");
+if (testDatabase != null && (!Uri.TryCreate(testDatabase, UriKind.Absolute, out var testUri)
+    || !testUri.IsLoopback || testUri.AbsolutePath != "/alzheimer_test"))
+    throw new InvalidOperationException("Integration tests need an empty local database named alzheimer_test.");
+builder.Services.AddSingleton(_ => new SocialStore(":memory:", testDatabase));
 var browserOrigins = BrowserOrigins.Parse("https://cards.example,http://localhost:3000", false);
 builder.Services.AddBrowserCors(browserOrigins);
 builder.Services.AddSingleton<IGameClock>(clock);
@@ -600,8 +620,9 @@ async Task CheckSocialAsync()
     Check((await alice.InvokeAsync<string[]>("FindPlayersV1", "bo")).Single() == "Bob", "case-insensitive search");
     Check((await alice.InvokeAsync<string[]>("FindPlayersV1", "سا")).Single() == "سامي", "Arabic search");
     await Rejected(alice.InvokeAsync("FriendV1", "Alice", "request"), "InvalidPlayer");
-    await alice.InvokeAsync("FriendV1", "Bob", "request");
+    await alice.InvokeAsync("FriendV1", "bOB", "request");
     await WaitFor("request");
+    await Rejected(bob.InvokeAsync("FriendV1", "Alice", "request"), "RequestChanged");
     await Rejected(alice.InvokeAsync("FriendV1", "Bob", "accept"), "RequestChanged");
     await Rejected(alice.InvokeAsync("SendMessageV1", "Bob", "no"), "FriendsOnly");
     await Rejected(alice.InvokeAsync("InviteV1", "Bob"), "FriendsOnly");
@@ -654,6 +675,15 @@ async Task CheckSocialAsync()
     Check((await bob.InvokeAsync<ChatLine[]>("MessagesV1", "")).Single().Body == "table only", "table thread excludes DMs");
     await alice.InvokeAsync("LeaveRoom");
     await Rejected(bob.InvokeAsync("MessagesV1", ""), "LobbyRequired");
+    for (var i = 0; i < 50; i++)
+        await Task.WhenAll(alice.InvokeAsync("SendMessageV1", "Bob", $"A{i}"),
+                           bob.InvokeAsync("SendMessageV1", "Alice", $"B{i}"));
+    var retained = await alice.InvokeAsync<ChatLine[]>("MessagesV1", "Bob");
+    Check(retained.Length == 100 && retained.Select(line => line.Body).ToHashSet().SetEquals(
+        Enumerable.Range(0, 50).SelectMany(i => new[] { $"A{i}", $"B{i}" })),
+        "concurrent sends retain exactly the latest 100 messages across both directions");
+    Check((await bob.InvokeAsync<SocialInbox>("SocialInboxV1")).Contacts.Single().Unread == 50,
+        "opening history only clears the reader's unread messages");
     await bob.InvokeAsync("FriendV1", "Alice", "remove");
     await Rejected(alice.InvokeAsync("MessagesV1", "Bob"), "FriendsOnly");
     await alice.StopAsync();

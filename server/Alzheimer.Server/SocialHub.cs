@@ -16,7 +16,7 @@ public sealed partial class LobbyHub
     public async Task<AccountSession> SignInV1(string name, string password, bool register)
     {
         var address = Context.GetHttpContext()?.Connection.RemoteIpAddress?.ToString() ?? Context.ConnectionId;
-        var session = social.Authenticate(address, name, password, register);
+        var session = await social.Authenticate(address, name, password, register);
         await RestoreAccountV1(session.Token);
         return session;
     }
@@ -42,18 +42,18 @@ public sealed partial class LobbyHub
             await Groups.RemoveFromGroupAsync(Context.ConnectionId, Group(name));
     }
 
-    public SocialInbox SocialInboxV1()
+    public async Task<SocialInbox> SocialInboxV1()
     {
         var me = Account;
-        return new(me, rooms.AtTable(Context.ConnectionId, social.Contacts(me)), rooms.Invitations(me));
+        return new(me, rooms.AtTable(Context.ConnectionId, await social.Contacts(me)), rooms.Invitations(me));
     }
 
-    public string[] FindPlayersV1(string prefix) => social.Search(Account, prefix);
+    public Task<string[]> FindPlayersV1(string prefix) => social.Search(Account, prefix);
 
     public async Task FriendV1(string name, string action)
     {
         var me = Account;
-        var peer = social.ChangeFriend(me, name, action);
+        var peer = await social.ChangeFriend(me, name, action);
         if (action == "remove") rooms.ForgetInvites(me, peer);
         if (action != "seen")
             await Changed(peer, action switch { "request" => "request", "accept" => "accepted", _ => "refresh" });
@@ -64,7 +64,7 @@ public sealed partial class LobbyHub
     {
         var me = Account;
         if (peer == "") return rooms.RoomChat(Context.ConnectionId);
-        var lines = social.Read(me, peer);
+        var lines = await social.Read(me, peer);
         await Clients.OthersInGroup(Group(me)).SendAsync("SocialChangedV1", "read");
         return lines;
     }
@@ -79,7 +79,7 @@ public sealed partial class LobbyHub
             await Clients.OthersInGroup(code).SendAsync("SocialChangedV1", "table");
             return;
         }
-        social.Send(peer, line);
+        await social.Send(peer, line);
         await Changed(peer, "message");
         await Clients.OthersInGroup(Group(me)).SendAsync("SocialChangedV1", "sent");
     }
@@ -88,7 +88,7 @@ public sealed partial class LobbyHub
     {
         var me = Account;
         social.Limit("invite:" + me, 20);
-        social.RequireFriend(me, peer);
+        await social.RequireFriend(me, peer);
         rooms.Invite(Context.ConnectionId, me, peer);
         await Changed(peer, "invite");
     }
@@ -104,7 +104,7 @@ public sealed partial class LobbyHub
     {
         var me = Account;
         var invite = rooms.Invitations(me).SingleOrDefault(i => i.Id == id) ?? throw new HubException("InviteExpired");
-        social.RequireFriend(me, invite.From);
+        await social.RequireFriend(me, invite.From);
         LobbySnapshot room;
         try { room = await rooms.JoinAsync(Context.ConnectionId, invite.Code, me, id); }
         catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException)

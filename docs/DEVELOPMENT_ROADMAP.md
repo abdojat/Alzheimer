@@ -7,7 +7,8 @@
   browser and Unity source. Kept guest play and independent seat recovery.
   Create and join broadcasts now omit private reconnect tokens.
 - [Database setup and feature checks](FRIENDS_AND_CHAT.md) cover the single
-  server SQLite configuration and retention choices. Public deployment,
+  server configuration for hosted PostgreSQL or local SQLite. The server
+  creates the social tables at startup. Public deployment,
   background push after app closure, account lifecycle and moderation tools
   remain separate work.
 - Added SignalR and Playwright coverage and Unity panel checks. The Unity

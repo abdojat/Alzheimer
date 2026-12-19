@@ -6,8 +6,9 @@ The project uses three permanent branches: `development` (ongoing work), `releas
 
 Web and Unity now have a **Friends** panel for optional sign-in, username
 search, friend requests, private messages, table chat and invitations. Guest
-play remains available. The server creates a local SQLite database. Configure
-an enduring storage location before collecting accounts on a hosted server.
+play remains available. Set `DATABASE_URL` on the game server for hosted
+PostgreSQL (including Neon). Local development defaults to SQLite.
+Both clients use the same server and need no database credentials.
 See [setup, retention and validation](docs/FRIENDS_AND_CHAT.md).
 
 ## Release history

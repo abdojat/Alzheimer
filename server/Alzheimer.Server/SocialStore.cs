@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.SignalR;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using System.Security.Cryptography;
@@ -13,75 +12,19 @@ public sealed record Contact(string Name, string Status, int Unread, bool JustAc
 public sealed record ChatLine(string Sender, string Body, long SentAt);
 public sealed record SocialInbox(string Name, Contact[] Contacts, Invitation[] Invites);
 
-// One server, like the in-memory lobby store. Only short SQL operations share
-// the database lock. Password hashing, networking and room gates stay outside.
 public sealed class SocialStore : IDisposable
 {
-    private readonly SqliteConnection _db;
-    private readonly object _gate = new();
+    private readonly SocialDatabase _db;
     private readonly MemoryCache _sessions = new(new MemoryCacheOptions { SizeLimit = 20000 });
     private readonly MemoryCache _limits = new(new MemoryCacheOptions { SizeLimit = 20000 });
     private readonly PasswordHasher<string> _hasher = new(Options.Create(
         new PasswordHasherOptions { IterationCount = 220000 }));
     private readonly string _dummy;
 
-    public SocialStore(string path)
+    public SocialStore(string path, string? databaseUrl = null)
     {
-        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Missing social database path.");
-        if (path != ":memory:") Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        _db = new SqliteConnection(new SqliteConnectionStringBuilder
-        {
-            DataSource = path, ForeignKeys = true, Pooling = false
-        }.ToString());
-        _db.Open();
-        using var setup = Command("""
-            PRAGMA journal_mode=WAL;
-            CREATE TABLE IF NOT EXISTS accounts (
-                name TEXT COLLATE NOCASE PRIMARY KEY, password_hash TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS friendships (
-                sender TEXT NOT NULL REFERENCES accounts(name),
-                recipient TEXT NOT NULL REFERENCES accounts(name),
-                accepted INTEGER NOT NULL DEFAULT 0, acknowledged INTEGER NOT NULL DEFAULT 0,
-                CHECK (sender <> recipient)
-            );
-            CREATE UNIQUE INDEX IF NOT EXISTS friend_pair ON friendships(
-                min(sender,recipient), max(sender,recipient)
-            );
-            CREATE INDEX IF NOT EXISTS incoming ON friendships(recipient);
-            CREATE INDEX IF NOT EXISTS outgoing ON friendships(sender);
-            CREATE TABLE IF NOT EXISTS messages (
-                id INTEGER PRIMARY KEY, sender TEXT NOT NULL REFERENCES accounts(name),
-                recipient TEXT NOT NULL REFERENCES accounts(name), body TEXT NOT NULL,
-                sent_at INTEGER NOT NULL, unread INTEGER NOT NULL DEFAULT 1
-            );
-            CREATE INDEX IF NOT EXISTS conversation ON messages(sender,recipient,id);
-            """);
-        setup.ExecuteNonQuery();
+        _db = new SocialDatabase(path, databaseUrl);
         _dummy = _hasher.HashPassword("", Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
-    }
-
-    private SqliteCommand Command(string sql, params object[] values)
-    {
-        var cmd = _db.CreateCommand();
-        cmd.CommandText = sql;
-        for (var i = 0; i < values.Length; i++) cmd.Parameters.AddWithValue("$" + i, values[i]);
-        return cmd;
-    }
-
-    private int Run(string sql, params object[] values)
-    {
-        using var cmd = Command(sql, values);
-        return cmd.ExecuteNonQuery();
-    }
-
-    private T[] Query<T>(string sql, Func<SqliteDataReader, T> map, params object[] values)
-    {
-        using var cmd = Command(sql, values);
-        using var reader = cmd.ExecuteReader();
-        var rows = new List<T>();
-        while (reader.Read()) rows.Add(map(reader));
-        return rows.ToArray();
     }
 
     internal void Limit(string key, int max)
@@ -107,7 +50,7 @@ public sealed class SocialStore : IDisposable
         return name;
     }
 
-    internal AccountSession Authenticate(string address, string name, string password, bool register)
+    internal async Task<AccountSession> Authenticate(string address, string name, string password, bool register)
     {
         Limit("auth:" + address, 40);
         name = Handle(name);
@@ -117,16 +60,15 @@ public sealed class SocialStore : IDisposable
         if (register)
         {
             var hash = _hasher.HashPassword(name, password);
-            lock (_gate)
-                if (Run("INSERT OR IGNORE INTO accounts VALUES ($0,$1)", name, hash) != 1)
-                    throw new HubException("NameTaken");
+            if (await _db.Use(db => db.Run(
+                "INSERT INTO accounts VALUES (@p0,@p1) ON CONFLICT DO NOTHING", name, hash)) != 1)
+                throw new HubException("NameTaken");
         }
         else
         {
-            (string Name, string Hash) user;
-            lock (_gate)
-                user = Query("SELECT name,password_hash FROM accounts WHERE name=$0",
-                    r => (r.GetString(0), r.GetString(1)), name).SingleOrDefault();
+            var user = (await _db.Use(db => db.Query(
+                "SELECT name,password_hash FROM accounts WHERE lower(name)=lower(@p0)",
+                r => (Name: r.GetString(0), Hash: r.GetString(1)), name))).SingleOrDefault();
             var valid = _hasher.VerifyHashedPassword(name, user.Hash ?? _dummy, password);
             if (user.Name == null || valid == PasswordVerificationResult.Failed)
                 throw new HubException("InvalidLogin");
@@ -143,62 +85,60 @@ public sealed class SocialStore : IDisposable
 
     internal void Revoke(string token) => _sessions.Remove(token);
 
-    internal string[] Search(string me, string prefix)
+    internal Task<string[]> Search(string me, string prefix)
     {
         Limit("search:" + me, 60);
         var term = Handle(prefix, 2).Replace("_", "!_") + "%";
-        lock (_gate)
-            return Query("SELECT name FROM accounts WHERE name LIKE $0 ESCAPE '!' AND name<>$1 ORDER BY name LIMIT 20",
-                r => r.GetString(0), term, me);
+        return _db.Use(db => db.Query("""
+            SELECT name FROM accounts WHERE lower(name) LIKE lower(@p0) ESCAPE '!' AND name<>@p1
+            ORDER BY lower(name) LIMIT 20
+            """, r => r.GetString(0), term, me));
     }
 
-    internal Contact[] Contacts(string me)
-    {
-        lock (_gate)
-            return Query("""
-                SELECT friend, status, (SELECT count(*) FROM messages
-                    WHERE sender=friend AND recipient=$0 AND unread=1) AS unread, fresh
-                FROM (
-                    SELECT CASE WHEN sender=$0 THEN recipient ELSE sender END AS friend,
-                        CASE WHEN accepted THEN 'friend' WHEN sender=$0 THEN 'outgoing' ELSE 'incoming' END AS status,
-                        accepted AND sender=$0 AND NOT acknowledged AS fresh
-                    FROM friendships WHERE sender=$0 OR recipient=$0
-                ) ORDER BY unread DESC, fresh DESC, friend COLLATE NOCASE
-                """, r => new Contact(r.GetString(0), r.GetString(1), r.GetInt32(2), r.GetBoolean(3)), me);
-    }
+    internal Task<Contact[]> Contacts(string me) => _db.Use(db => db.Query("""
+        SELECT friend, status, (SELECT count(*) FROM messages
+            WHERE sender=friend AND recipient=@p0 AND unread=1) AS unread, fresh
+        FROM (
+            SELECT CASE WHEN sender=@p0 THEN recipient ELSE sender END AS friend,
+                CASE WHEN accepted=1 THEN 'friend' WHEN sender=@p0 THEN 'outgoing' ELSE 'incoming' END AS status,
+                accepted=1 AND sender=@p0 AND acknowledged=0 AS fresh
+            FROM friendships WHERE sender=@p0 OR recipient=@p0
+        ) AS contacts ORDER BY unread DESC, fresh DESC, lower(friend)
+        """, r => new Contact(r.GetString(0), r.GetString(1), Convert.ToInt32(r.GetValue(2)), r.GetBoolean(3)), me));
 
-    internal string ChangeFriend(string me, string other, string action)
+    internal Task<string> ChangeFriend(string me, string other, string action)
     {
         Limit("friend:" + me, 30);
-        lock (_gate)
+        other = Handle(other);
+        return _db.Use(async db =>
         {
-            var peer = Query("SELECT name FROM accounts WHERE name=$0 AND name<>$1",
-                r => r.GetString(0), Handle(other), me).SingleOrDefault() ?? throw new HubException("InvalidPlayer");
+            var peer = (await db.Query("SELECT name FROM accounts WHERE lower(name)=lower(@p0) AND name<>@p1",
+                r => r.GetString(0), other, me)).SingleOrDefault() ?? throw new HubException("InvalidPlayer");
             var count = action switch
             {
-                "request" => Run("INSERT OR IGNORE INTO friendships(sender,recipient) VALUES ($0,$1)", me, peer),
-                "accept" => Run("UPDATE friendships SET accepted=1 WHERE sender=$1 AND recipient=$0 AND accepted=0", me, peer),
-                "decline" => Run("DELETE FROM friendships WHERE sender=$1 AND recipient=$0 AND accepted=0", me, peer),
-                "cancel" => Run("DELETE FROM friendships WHERE sender=$0 AND recipient=$1 AND accepted=0", me, peer),
-                "seen" => Run("UPDATE friendships SET acknowledged=1 WHERE sender=$0 AND recipient=$1 AND accepted=1", me, peer),
-                "remove" => Run("DELETE FROM friendships WHERE accepted=1 AND " + Pair, me, peer),
+                "request" => await db.Run("INSERT INTO friendships(sender,recipient) VALUES (@p0,@p1) ON CONFLICT DO NOTHING", me, peer),
+                "accept" => await db.Run("UPDATE friendships SET accepted=1 WHERE sender=@p1 AND recipient=@p0 AND accepted=0", me, peer),
+                "decline" => await db.Run("DELETE FROM friendships WHERE sender=@p1 AND recipient=@p0 AND accepted=0", me, peer),
+                "cancel" => await db.Run("DELETE FROM friendships WHERE sender=@p0 AND recipient=@p1 AND accepted=0", me, peer),
+                "seen" => await db.Run("UPDATE friendships SET acknowledged=1 WHERE sender=@p0 AND recipient=@p1 AND accepted=1", me, peer),
+                "remove" => await db.Run("DELETE FROM friendships WHERE accepted=1 AND " + Pair, me, peer),
                 _ => 0
             };
             if (count != 1) throw new HubException("RequestChanged");
             return peer;
-        }
+        });
     }
 
-    private const string Pair = "((sender=$0 AND recipient=$1) OR (sender=$1 AND recipient=$0))";
+    private const string Pair = "((sender=@p0 AND recipient=@p1) OR (sender=@p1 AND recipient=@p0))";
 
-    internal void RequireFriend(string me, string peer)
+    internal Task RequireFriend(string me, string peer) => _db.Use(db => RequireFriend(db, me, peer));
+
+    private static async Task<string> RequireFriend(SocialDatabase.Session db, string me, string peer)
     {
-        lock (_gate)
-        {
-            if (Handle(peer) != peer) throw new HubException("InvalidPlayer");
-            using var cmd = Command("SELECT 1 FROM friendships WHERE accepted=1 AND " + Pair, me, peer);
-            if (cmd.ExecuteScalar() is null) throw new HubException("FriendsOnly");
-        }
+        if (Handle(peer) != peer) throw new HubException("InvalidPlayer");
+        var rows = await db.Query("SELECT 1 FROM friendships WHERE accepted=1 AND " + Pair + db.LockPair,
+            _ => peer, me, peer);
+        return rows.SingleOrDefault() ?? throw new HubException("FriendsOnly");
     }
 
     internal ChatLine MakeMessage(string me, string body)
@@ -210,29 +150,23 @@ public sealed class SocialStore : IDisposable
         return new ChatLine(me, body, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     }
 
-    internal void Send(string peer, ChatLine line)
+    internal Task Send(string peer, ChatLine line) => _db.Use(async db =>
     {
-        lock (_gate)
-        {
-            RequireFriend(line.Sender, peer);
-            Run("INSERT INTO messages(sender,recipient,body,sent_at) VALUES($0,$1,$2,$3)",
-                line.Sender, peer, line.Body, line.SentAt);
-            Run("DELETE FROM messages WHERE id IN (SELECT id FROM messages WHERE " + Pair +
-                " ORDER BY id DESC LIMIT -1 OFFSET 100)", line.Sender, peer);
-        }
-    }
+        await RequireFriend(db, line.Sender, peer);
+        await db.Run("INSERT INTO messages(sender,recipient,body,sent_at) VALUES(@p0,@p1,@p2,@p3)",
+            line.Sender, peer, line.Body, line.SentAt);
+        return await db.Run("DELETE FROM messages WHERE id IN (SELECT id FROM messages WHERE " + Pair +
+            " ORDER BY id DESC LIMIT 1 OFFSET 100)", line.Sender, peer);
+    }, transactional: true);
 
-    internal ChatLine[] Read(string me, string peer)
+    internal Task<ChatLine[]> Read(string me, string peer) => _db.Use(async db =>
     {
-        lock (_gate)
-        {
-            RequireFriend(me, peer);
-            var lines = Query("SELECT sender,body,sent_at FROM messages WHERE " + Pair + " ORDER BY id",
-                r => new ChatLine(r.GetString(0), r.GetString(1), r.GetInt64(2)), me, peer);
-            Run("UPDATE messages SET unread=0 WHERE sender=$1 AND recipient=$0 AND unread=1", me, peer);
-            return lines;
-        }
-    }
+        await RequireFriend(db, me, peer);
+        var lines = await db.Query("SELECT sender,body,sent_at FROM messages WHERE " + Pair + " ORDER BY id",
+            r => new ChatLine(r.GetString(0), r.GetString(1), r.GetInt64(2)), me, peer);
+        await db.Run("UPDATE messages SET unread=0 WHERE sender=@p1 AND recipient=@p0 AND unread=1", me, peer);
+        return lines;
+    }, transactional: true);
 
     public void Dispose()
     {
