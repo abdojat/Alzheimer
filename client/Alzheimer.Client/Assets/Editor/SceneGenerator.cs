@@ -95,7 +95,7 @@ namespace Alzheimer.Client.Editor
                 BuildTarget.Android);
             PlayerSettings.SetApplicationIdentifier(
                 NamedBuildTarget.Android,
-                "com.yourstudio.alzheimer");
+                BuildAndroid.LegacyPackageId);
             PlayerSettings.productName = "Alzheimer";
             PlayerSettings.companyName = "Alzheimer";
             BuildAndroid.ConfigureLandscapeOrientation();

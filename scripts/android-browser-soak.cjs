@@ -15,6 +15,9 @@ if (!/^\d{6}$/.test(room || '') || !Number.isFinite(minutes) || minutes <= 0 || 
   throw Error('Usage: node scripts/android-browser-soak.cjs SIX_DIGIT_ROOM [minutes, default 60]');
 const adb = process.env.ALZHEIMER_ADB || 'C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe';
 const base = process.env.ALZHEIMER_BROWSER_URL || 'https://alzheimer-web-hdnk.onrender.com';
+const androidPackage = process.env.ALZHEIMER_ANDROID_PACKAGE || 'com.yourstudio.alzheimer';
+if (!['com.yourstudio.alzheimer', 'com.abdojat.alzheimer'].includes(androidPackage))
+  throw Error('Unsupported Android package');
 const out = path.join(root, 'builds/validation/android-browser-soak', new Date().toISOString().replace(/[:.]/g, '-'));
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(root, 'builds/validation/android-browser-soak-latest.json'), JSON.stringify({ out }));
@@ -23,7 +26,8 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const shell = async (...args) => (await run(adb, ['shell', ...args], { timeout: 20000, maxBuffer: 2 * 1024 * 1024 })).stdout;
 async function foreground() {
   const windows = await shell('dumpsys', 'window');
-  if (!/mCurrentFocus=Window\{[^\r\n]*com\.yourstudio\.alzheimer\//.test(windows))
+  const focusedWindow = windows.split(/\r?\n/).find(line => line.includes('mCurrentFocus=Window{'));
+  if (!focusedWindow || !focusedWindow.split(/\s+/).some(part => part.startsWith(androidPackage + '/')))
     throw Error('Phone foreground changed; stopping without sending further taps');
 }
 async function tap(x, y) { await foreground(); await shell('input', 'swipe', String(x), String(y), String(x), String(y), '250'); }
@@ -179,10 +183,10 @@ async function host() {
 }
 async function sample(elapsed) {
   await foreground();
-  const pid = (await shell('pidof', 'com.yourstudio.alzheimer')).trim();
+  const pid = (await shell('pidof', androidPackage)).trim();
   if (!/^\d+$/.test(pid)) throw Error('Android process is absent');
-  const memory = await shell('dumpsys', 'meminfo', 'com.yourstudio.alzheimer');
-  const cpu = (await shell('dumpsys', 'cpuinfo')).split('\n').filter(line => line.includes(`${pid}/com.yourstudio.alzheimer:`)).join('\n');
+  const memory = await shell('dumpsys', 'meminfo', androidPackage);
+  const cpu = (await shell('dumpsys', 'cpuinfo')).split('\n').filter(line => line.includes(`${pid}/${androidPackage}:`)).join('\n');
   const pss = /TOTAL PSS:\s+(\d+)/.exec(memory)?.[1];
   const rss = /TOTAL RSS:\s+(\d+)/.exec(memory)?.[1];
   fs.writeFileSync(path.join(out, `memory-${Math.floor(elapsed)}.txt`), memory);
