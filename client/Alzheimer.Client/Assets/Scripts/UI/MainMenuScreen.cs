@@ -99,6 +99,7 @@ namespace Alzheimer.Client.UI
             SetAnchored(_lobbyText.rectTransform, new Vector2(0.75f, 0.065f), new Vector2(0.75f, 0.065f), new Vector2(850f, 90f));
             if (_network?.Lobby != null) HandleLobby(_network.Lobby);
             else RefreshLobbyButtons();
+            panel.gameObject.AddComponent<FriendsPanel>().Initialize(panel.transform, false, _name);
             StartRetryLoop();
         }
 
@@ -320,7 +321,7 @@ namespace Alzheimer.Client.UI
             _network?.StartMatch();
         }
 
-        private static InputField CreateInput(Transform parent, string name, string placeholder, float x, float y)
+        internal static InputField CreateInput(Transform parent, string name, string placeholder, float x, float y)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -408,7 +409,7 @@ namespace Alzheimer.Client.UI
             return text;
         }
 
-        private Button CreateButton(Transform parent, string name, string label, int fontSize, Vector2 anchor, UnityEngine.Events.UnityAction action)
+        internal static Button CreateButton(Transform parent, string name, string label, int fontSize, Vector2 anchor, UnityEngine.Events.UnityAction action)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);

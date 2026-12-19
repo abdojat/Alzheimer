@@ -25,6 +25,7 @@ public sealed record LobbySnapshot(
 
 internal sealed class Lobby
 {
+    public Queue<ChatLine> Chat { get; } = new();
     public required string Code { get; init; }
     public required RoomSettings Settings { get; init; }
     public List<RoomPlayer> Players { get; } = new();
@@ -85,7 +86,7 @@ internal sealed record RecoveryTimeoutResult(
     string Code,
     IReadOnlyList<string> ConnectionIdsToRemove);
 
-public sealed class LobbyStore
+public sealed partial class LobbyStore
 {
     private readonly IGameClock _clock;
     private readonly Func<Random> _randomFactory;
@@ -132,7 +133,7 @@ public sealed class LobbyStore
         }
     }
 
-    public async Task<LobbySnapshot> JoinAsync(string connectionId, string code, string playerName)
+    public async Task<LobbySnapshot> JoinAsync(string connectionId, string code, string playerName, Guid? invitation = null)
     {
         var name = NormalizeName(playerName);
         var normalizedCode = (code ?? "").Trim();
@@ -161,6 +162,13 @@ public sealed class LobbyStore
                     throw new InvalidOperationException("Joining an active match is not supported.");
                 if (room.Players.Count >= room.Settings.MaxPlayers)
                     throw new InvalidOperationException("Room is full.");
+                if (invitation is Guid id)
+                {
+                    if (!_invites.TryGetValue(id, out var pending) || pending.Recipient != name
+                        || pending.Code != room.Code || !IsOpen(pending))
+                        throw new Microsoft.AspNetCore.SignalR.HubException("InviteExpired");
+                    _invites.Remove(id);
+                }
                 var playerId = Guid.NewGuid().ToString("N");
                 var reconnectToken = IssueReconnectToken(room, null, playerId, name, connectionId);
                 room.Players.Add(reconnectToken.Player);

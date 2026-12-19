@@ -1,4 +1,5 @@
 "use client";
+import { Friends } from "./friends";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -45,6 +46,7 @@ export function Shell() {
                     </span>
                 </Link>
                 <nav>
+                    <Friends />
                     <span className={`connection ${status}`} role="status">
                         {t(`connection.${status}`)}
                     </span>

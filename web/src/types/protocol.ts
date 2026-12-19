@@ -223,6 +223,7 @@ export interface Command {
     reactionWindowId?: number;
 }
 export interface HubMethods {
+    JoinInviteV1: { args: [string]; result: LobbySnapshot };
     CreateRoom: { args: [number, number, string]; result: LobbySnapshot };
     JoinRoom: { args: [string, string]; result: LobbySnapshot };
     ResumeSessionV1: { args: [ReconnectSessionRequest]; result: ReconnectSessionResponse };

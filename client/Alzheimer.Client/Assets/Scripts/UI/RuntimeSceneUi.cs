@@ -91,6 +91,7 @@ namespace Alzheimer.Client.UI
     internal sealed class PartyTextTypography : MonoBehaviour
     {
         public bool Display;
+        public bool UserContent;
         public TypographyWeight Weight = TypographyWeight.Regular;
         public TextDirection Direction = TextDirection.Auto;
         private string _last;
@@ -107,7 +108,7 @@ namespace Alzheimer.Client.UI
             CaptureRequestedAlignment();
             if (_text.text != _last) _source = _text.text;
             _arabic = ClientLanguage.Arabic;
-            var translated = ClientLanguage.Translate(_source);
+            var translated = UserContent ? _source : ClientLanguage.Translate(_source);
             _displaySource = translated;
             _text.font = GameTheme.FontFor(translated, Display, Weight);
             _last = ClientLanguage.Shape(translated);
